@@ -149,12 +149,23 @@ Der Leak-Check prüft pro VLAN, ob Verkehr bei ausgefallenem Tunnel ungeschützt
 - Listen-Abruf (Monitoring-Pool, Anbieterwerte) per Cron.
 - WireGuard-Paket muss installiert sein; OpenVPN ist im Basissystem.
 
-Offene Fragen:
+Geklärte Fragen (2026-12-02):
 
-- [ ] Format der Online-Listen (eine IP pro Zeile? Kommentare?)
-- [ ] Format der Anbieterwerte-Liste (Endpoint-Domains, Laufzeit, Hinweistext)
-- [ ] Verhalten bei IPv6-Tunneln
-- [ ] Leak-Check Version 2: fehlende Absicherung per Button anlegen
+- [x] **Format der Online-Listen (Monitoring-Pool):** Text, eine IPv4-Adresse pro Zeile. `#` leitet einen Kommentar ein; steht er hinter der IP, wird er als Beschreibung der IP übernommen. Leerzeilen werden ignoriert, ungültige Zeilen übersprungen und im Abrufbericht gemeldet.
+- [x] **Format der Anbieterwerte-Liste:** JSON. Die eingebaute Liste im Paket und die optionale URL haben dasselbe Format:
+  ```json
+  {
+    "version": 1,
+    "providers": [
+      {"id": "surfshark", "names": ["Surfshark"], "endpoint_domains": ["surfshark.com"],
+       "key_validity_days": 7, "expiry_date_in_config": false,
+       "note": "Keys expire after about 7 days."}
+    ]
+  }
+  ```
+  `key_validity_days`: Tage; `0` = Schlüssel gilt nur pro Verbindung; `null` = unbegrenzt/unbekannt. `note` ist englisch (gettext/Übersetzung im Paket).
+- [x] **IPv6:** Version 1 nur IPv4. IPv6-Anteile (Adressen, IPv6-Endpoints, falls IPv4 vorhanden) werden weggelassen und in der Vorschau als Hinweis gezeigt; `AllowedIPs` bleibt unverändert. Der Leak-Check weist darauf hin, dass IPv6 nicht über den Tunnel läuft. Volle IPv6-Unterstützung ist für eine spätere Version vorgemerkt.
+- [x] **Leak-Check Version 2** (fehlende Absicherung per Button anlegen): vorgemerkt, nicht Teil des aktuellen Plans. Die Datenstrukturen des Leak-Checks bleiben so, dass v2 ohne Umbau ergänzt werden kann.
 
 ## Quellen
 
