@@ -39,6 +39,7 @@
 |---|---|
 | `files/usr/local/pkg/vpnclientmanager.inc` | Kern: Konstanten, Listen-Helfer, IDs, Namensbereinigung, Marker, Einstellungen, Anbieter, Einträge, Tunnel-Datensätze (nur Lesen), Install/Deinstall |
 | `files/usr/local/pkg/vpnclientmanager_i18n.inc` | `vcm_lang()`, `vcm_t()`, `vcm_dict_de()`, `vcm_tabs()` |
+| `files/usr/local/pkg/vpnclientmanager_providers.json` | Eingebaute Anbieterwerte (Kürzel, Endpoint-Domains, Schlüssel-Laufzeit, Hinweis, Quelle) |
 | `files/usr/local/pkg/vpnclientmanager_locations.inc` | Eingebaute Standort-Kürzel (Flughafen-/Metropolcodes → Stadt), Ländercodes, Parser für die eigene Tabelle |
 | `files/usr/local/pkg/vpnclientmanager.xml` | Paket-XML: Menü VPN › VPN Client Manager, Install/Deinstall-Hooks |
 | `files/usr/local/share/pfSense-pkg-VPNClientManager/info.xml` | Paket-Info |
@@ -62,9 +63,11 @@ settings/
   type_suffix          '' | on   (hängt _WG / _OVPN an)       (Default: '')
   location_codes       Freitext, eine Zeile "CODE=Stadt"      (Default: '')
   provider_values_url  URL oder ''                            (Default: '')
+  gw_template          Vorlage Gateway-Name                   (Default: GW_{T}VPN{LOC}_{SHORT})
+  if_template          Vorlage Interface-Name                 (Default: I_{T}VPN{LOC}_{SHORT})
   update_interval      off | daily | weekly | monthly         (Default: weekly)
 counters/ p, e, t      zuletzt vergebene Nummer je Art
-providers/item[]       id(p<N>), name, pattern, notes
+providers/item[]       id(p<N>), name, short, pattern, notes
 entries/item[]         id(e<N>), provider, suffix, ovpn_user, ovpn_pass,
                        wg_privkey, wg_address, key_validity_days, expiry_date (YYYY-MM-DD),
                        warn_mode (off|days|date), warn_days, last_vlans (Komma-Liste Interface-Keys),
@@ -123,6 +126,9 @@ Verschachtelte Listen werden als Komma-Strings gespeichert, damit kein weiterer 
   - `vcm_marker(string $tid): string` → `"[VCM:$tid]"`; `vcm_marker_parse(string $descr): ?string` → Tunnel-ID, wenn `$descr` mit `[VCM:t<Ziffern>]` beginnt, sonst `null`.
   - `vcm_settings_defaults(): array`, `vcm_settings(): array` (Defaults gemerged mit gespeicherten Werten, unbekannte Schlüssel verworfen), `vcm_settings_validate(array $in): array` (Liste von Fehlertexten über `vcm_t`; prüft Enum-Werte, `name_prefix` nicht leer und nach Bereinigung unverändert, URL leer oder `http(s)://…` per `filter_var`, `location_codes` per `vcm_location_parse_user` aus Task 5 – bis dahin nur Typprüfung), `vcm_settings_save(array $s): void` (speichert nur bekannte Schlüssel, `write_config('VPN Client Manager: settings saved')`).
   - `vcm_tunnels(): array` = `vcm_list_get('tunnels')` (in Phase 1 nur gelesen).
+  - `vcm_name_render(string $tpl, array $vars, int $max = 31): string` – ersetzt `{T}`, `{LOC}`, `{SHORT}` (fehlende Variable → leer), danach `vcm_sanitize_name($s, $max)`.
+  - `vcm_name_unique(string $name, array $taken, int $max = 31): string` – Vergleich ohne Groß-/Kleinschreibung; ist `$name` vergeben, wird `2`, `3`, … angehängt, die Basis vorher so gekürzt, dass das Ergebnis `$max` nicht überschreitet.
+  - Settings-Validierung: `gw_template`/`if_template` nicht leer, nur `[A-Za-z0-9_]` und Platzhalter `{T}`, `{LOC}`, `{SHORT}`, müssen `{LOC}` enthalten.
 
 - [ ] **Step 1: Tests schreiben**
   - `core_test.php`:
@@ -130,11 +136,13 @@ Verschachtelte Listen werden als Komma-Strings gespeichert, damit kein weiterer 
     - `list_set_empty_removes`: nach `vcm_list_set('providers', [])` ist `config_get_path(VCM_CFG.'/providers')` `null`.
     - `next_id`: zweimal `vcm_next_id('e')` → `'e1'`, `'e2'`; `vcm_next_id('p')` → `'p1'`.
     - `sanitize_name_*`: `'Privado Zürich #2'` → `'Privado_Zuerich_2'`; `'123'` → `'VPN_123'`; `'___'` → `'VPN'`; `'de-fra.wg'` → `'de_fra_wg'`; `str_repeat('a', 40)` → Länge 31.
+    - `name_render`: `vcm_name_render('GW_{T}VPN{LOC}_{SHORT}', ['T'=>'W','LOC'=>'FRA','SHORT'=>'PRIV']) === 'GW_WVPNFRA_PRIV'`; `vcm_name_render('I_{T}VPN{LOC}_{SHORT}', ['T'=>'O','LOC'=>'DE','SHORT'=>'PRIV']) === 'I_OVPNDE_PRIV'`; ohne `SHORT` → `'GW_WVPNFRA'`.
+    - `name_unique`: `vcm_name_unique('GW_WVPNFRA_PRIV', ['gw_wvpnfra_priv']) === 'GW_WVPNFRA_PRIV2'`; mit zusätzlich `'GW_WVPNFRA_PRIV2'` vergeben → `'GW_WVPNFRA_PRIV3'`; frei → unverändert; 31 Zeichen langer vergebener Name → Ergebnis Länge 31, endet auf `2`.
     - `marker`: `vcm_marker('t12') === '[VCM:t12]'`; `vcm_marker_parse('[VCM:t12] Privado') === 't12'`; `vcm_marker_parse('x [VCM:t12]') === null`; `vcm_marker_parse('[VCM:12]') === null`.
   - `settings_test.php`:
     - `settings_defaults_on_empty_config`: ohne Knoten liefert `vcm_settings()` genau die Defaults aus dem Datenmodell (`naming_method === 'filename'`, `update_interval === 'weekly'`, …).
     - `settings_partial_merge`: gespeichert nur `name_prefix = 'NET'` → `vcm_settings()['name_prefix'] === 'NET'`, Rest Defaults.
-    - `settings_validate`: `naming_method = 'foo'` → 1 Fehler; `provider_values_url = 'ftp://x'` → 1 Fehler; `name_prefix = 'a b'` → 1 Fehler; Defaults → 0 Fehler.
+    - `settings_validate`: `gw_template = 'GW_{T}VPN'` (ohne `{LOC}`) → 1 Fehler; `if_template = 'I-{LOC}'` → 1 Fehler; `naming_method = 'foo'` → 1 Fehler; `provider_values_url = 'ftp://x'` → 1 Fehler; `name_prefix = 'a b'` → 1 Fehler; Defaults → 0 Fehler.
     - `settings_save_writes_config`: Ausgabe enthält `WRITE_CONFIG: VPN Client Manager: settings saved`; ein unbekannter Schlüssel `evil` landet nicht in `config_get_path(VCM_CFG.'/settings')`.
 - [ ] **Step 2: Tests ausführen** – Erwartung: FAIL (Funktionen undefiniert).
 - [ ] **Step 3: Funktionen in `vpnclientmanager.inc` implementieren** (bindet `vpnclientmanager_i18n.inc` ein).
@@ -151,8 +159,8 @@ Verschachtelte Listen werden als Komma-Strings gespeichert, damit kein weiterer 
 - Consumes: `vcm_list_get`, `vcm_list_set`, `vcm_next_id`, `vcm_sanitize_name`, `vcm_tunnels` (Task 3).
 - Produces:
   - `vcm_providers(): array`, `vcm_provider(string $id): ?array`.
-  - `vcm_provider_validate(array $p): array` – `name` nicht leer, bereinigt gleich Eingabe (es wird Teil des Eintragsnamens), eindeutig (ohne Beachtung der Groß-/Kleinschreibung, eigener Datensatz ausgenommen); `pattern` leer oder gültige PCRE (`@preg_match` ≠ `false`).
-  - `vcm_provider_save(array $p): string` – ohne `id` neu (`vcm_next_id('p')`), sonst ersetzen; Felder `id, name, pattern, notes`; `write_config`; gibt ID zurück. Validierung macht der Aufrufer.
+  - `vcm_provider_validate(array $p): array` – `name` nicht leer, bereinigt gleich Eingabe (es wird Teil des Eintragsnamens), eindeutig (ohne Beachtung der Groß-/Kleinschreibung, eigener Datensatz ausgenommen); `short` 2–6 Zeichen `[A-Za-z0-9]`, eindeutig; `pattern` leer oder gültige PCRE (`@preg_match` ≠ `false`).
+  - `vcm_provider_save(array $p): string` – ohne `id` neu (`vcm_next_id('p')`), sonst ersetzen; Felder `id, name, short, pattern, notes` (`short` wird groß geschrieben gespeichert); `write_config`; gibt ID zurück. Validierung macht der Aufrufer.
   - `vcm_provider_delete(string $id): array` – Fehlerliste; verweigert, wenn Einträge mit `provider === $id` existieren („Provider %s still has %d entries.“).
   - `vcm_entries(?string $provider = null): array`, `vcm_entry(string $id): ?array`.
   - `vcm_entry_name(array $e): string` → `<Anbietername>_<suffix>`.
@@ -162,6 +170,7 @@ Verschachtelte Listen werden als Komma-Strings gespeichert, damit kein weiterer 
 
 - [ ] **Step 1: Tests schreiben** (`providers_test.php`)
   - `provider_crud`: speichern → `vcm_providers()` hat 1 Element mit `id === 'p1'`; bearbeiten mit `id` ändert `notes`, Anzahl bleibt 1.
+  - `provider_short`: `short 'priv'` gespeichert als `'PRIV'`; `short 'P'` → Fehler; zweiter Anbieter mit `short 'PRIV'` → Fehler.
   - `provider_validate`: leerer Name → Fehler; `'Pri vado'` → Fehler; Duplikat `'privado'` zu bestehendem `'Privado'` → Fehler; Pattern `'(['` → Fehler; Pattern `'/^(\w\w)-(\w+)/'` → kein Fehler.
   - `entry_crud_and_name`: Eintrag `suffix 'Home'` zu `p1` → `vcm_entry_name(...) === 'Privado_Home'`.
   - `entry_password_kept`: speichern mit `ovpn_pass 'secret'`, erneut speichern mit `ovpn_pass ''` → gespeichert bleibt `'secret'`.
@@ -196,6 +205,24 @@ Verschachtelte Listen werden als Komma-Strings gespeichert, damit kein weiterer 
 - [ ] **Step 3: Implementieren.**
 - [ ] **Step 4: `tests/run.sh`** – Erwartung: alle `ok`.
 - [ ] **Step 5: Commit** – `git commit -m "Standort-Kürzeltabelle mit eigener Erweiterung"`
+
+### Task 5b: Eingebaute Anbieterwerte
+
+**Files:**
+- Create: `files/usr/local/pkg/vpnclientmanager_providers.json`, `tests/php/provider_values_test.php`
+- Modify: `files/usr/local/pkg/vpnclientmanager.inc`
+
+**Interfaces:**
+- Format laut Konzept („Geklärte Fragen“), je Anbieter: `id`, `names` (Liste), `short` (2–6 Zeichen, eindeutig), `endpoint_domains` (Liste, Suffix-Vergleich), `key_validity_days` (int ≥ 0 oder `null`), `expiry_date_in_config` (bool), `note` (englisch), `confidence` (`official|community|unknown`), `sources` (URL-Liste).
+- Inhalt: die bekanntesten Anbieter (mindestens Mullvad, Proton VPN, NordVPN, Surfshark, ExpressVPN, Private Internet Access, CyberGhost, IVPN, Windscribe, AirVPN, hide.me, PureVPN, IPVanish, PrivadoVPN, TorGuard, Perfect Privacy, AzireVPN) mit den recherchierten Werten; Unbelegtes bleibt `null` mit `confidence: unknown`.
+- Produces: `vcm_provider_values(): array` (eingebaute Liste; ab Phase 7 überlagert durch die URL-Liste), `vcm_provider_values_validate(array $doc): array` (Fehlerliste: `version === 1`, Pflichtfelder, Typen, eindeutige `id`/`short`), `vcm_provider_value_find(string $name, string $endpoint_host = ''): ?array` (Treffer über `names` ohne Groß-/Kleinschreibung oder Endpoint-Host mit Suffix `.<domain>` bzw. gleich `<domain>`).
+- Anbieter-Formular (Task 6): Beim Anlegen wird `short` aus `vcm_provider_value_find($name)` vorbelegt; die Anbieterliste zeigt Laufzeit und Hinweis der bekannten Werte.
+
+- [ ] **Step 1: Tests schreiben** – `builtin_valid`: `vcm_provider_values_validate(json_decode(file_get_contents(<json>), true)) === []`, mindestens 17 Anbieter; `find_by_name`: `'privadovpn'` und `'Privado'` → `short === 'PRIV'`; `find_by_endpoint`: `('', 'de-fra.prod.surfshark.com')` → `id === 'surfshark'`, `key_validity_days === 7`; `('', 'evilsurfshark.com')` → `null`; `hideme_per_connection`: `key_validity_days === 0`; `validate_rejects`: doppelte `short` → Fehler, `key_validity_days: "7"` (String) → Fehler.
+- [ ] **Step 2: Tests ausführen** – Erwartung: FAIL.
+- [ ] **Step 3: JSON und Funktionen anlegen.**
+- [ ] **Step 4: `tests/run.sh`** – Erwartung: alle `ok`.
+- [ ] **Step 5: Commit** – `git commit -m "Eingebaute Anbieterwerte"`
 
 ### Task 6: GUI-Seiten Übersicht, Anbieter, Einstellungen
 
