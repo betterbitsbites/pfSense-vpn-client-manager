@@ -2,7 +2,7 @@
 /* Shared bootstrap for the tests: stubs and test copies from tests/.work */
 $W = getenv('VCM_W') ?: __DIR__ . '/../.work';
 require_once("$W/guiconfig.inc");
-foreach (array('vpnclientmanager_i18n.inc', 'vpnclientmanager.inc') as $__f) {
+foreach (array('vpnclientmanager_i18n.inc', 'vpnclientmanager.inc', 'vpnclientmanager_locations.inc') as $__f) {
 	if (is_readable("$W/$__f")) {
 		require_once("$W/$__f");
 	}

@@ -63,6 +63,7 @@ function vcm_dict_de() {
 		'Interface name template' => 'Vorlage Interface-Name',
 		'Invalid location code table.' => 'Ungültige Standort-Kürzeltabelle.',
 		'Key validity must be empty or a whole number of days (0 or more).' => 'Die Schlüssel-Gültigkeit muss leer oder eine ganze Zahl von Tagen (0 oder mehr) sein.',
+		'Location codes, line %d: expected "CODE=City" with a code of 2-8 letters or digits.' => 'Standort-Kürzel, Zeile %d: erwartet „KÜRZEL=Stadt“ mit einem Kürzel aus 2–8 Buchstaben oder Ziffern.',
 		'Monthly' => 'Monatlich',
 		'Name pattern is not a valid regular expression.' => 'Das Namensmuster ist kein gültiger regulärer Ausdruck.',
 		'Name prefix: only letters, digits and underscore, starting with a letter.' => 'Namenspräfix: nur Buchstaben, Ziffern und Unterstrich, beginnend mit einem Buchstaben.',

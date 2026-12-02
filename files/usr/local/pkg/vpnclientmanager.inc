@@ -9,6 +9,7 @@
  */
 
 require_once('/usr/local/pkg/vpnclientmanager_i18n.inc');
+require_once('/usr/local/pkg/vpnclientmanager_locations.inc');
 
 const VCM_VERSION = '0.1.0';
 const VCM_CFG = 'installedpackages/vpnclientmanager';
@@ -186,6 +187,8 @@ function vcm_settings_validate($in) {
 	}
 	if (!is_string($in['location_codes'])) {
 		$e[] = vcm_t('Invalid location code table.');
+	} else {
+		$e = array_merge($e, vcm_location_parse_user($in['location_codes'])['errors']);
 	}
 	return $e;
 }
