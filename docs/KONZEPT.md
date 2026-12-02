@@ -28,7 +28,7 @@ Das Paket erscheint unter VPN mit diesen Reitern:
 
 | Reiter | Inhalt |
 | --- | --- |
-| Übersicht | Alle verwalteten Tunnel, gruppiert nach Anbieter → Typ → Standort, mit Status und Aktionen |
+| Übersicht | Alle verwalteten Tunnel, gruppiert nach Anbieter → Typ → Standort, mit Status und Aktionen; Button „NAT aufräumen“ |
 | Import | Datei-Upload, Vorschau, Bestätigung |
 | Anbieter | Anbieter mit Namensmuster und Einträgen (Zugangsdaten, Schlüssel, Gültigkeit) |
 | Monitoring Pool | Monitor-IPs, Belegung durch Gateways, Listen-URLs |
@@ -82,7 +82,7 @@ Der Import läuft immer über eine Vorschau; angelegt wird erst nach Bestätigun
 | Tunnel | WireGuard-Tunnel + Peer bzw. OpenVPN-Client-Instanz; CA/Zertifikate nur, wenn noch nicht vorhanden; unbekannte OpenVPN-Direktiven in Custom Options |
 | Interface | Zugewiesen und aktiviert, bei WireGuard mit statischer Tunnel-Adresse |
 | Gateway | Eine Monitor-IP aus dem Pool oder Monitoring aus |
-| Outbound-NAT | Eine Regel pro gewähltem VLAN auf die Tunnel-Adresse; NAT-Modus wird bei Bedarf von „automatisch“ auf „hybrid“ umgestellt |
+| Outbound-NAT | Pro gewähltem VLAN zwei Regeln auf die Tunnel-Adresse, wie pfSense sie im automatischen Modus erzeugt: zuerst ISAKMP (UDP/500, Static Port), dann die allgemeine Regel. Source ist immer „<Interface> subnets“, nie eine IP-Adresse. Die Regeln werden gleich an der richtigen Stelle der Sortierung eingefügt (siehe „NAT aufräumen“). NAT-Modus wird bei Bedarf von „automatisch“ auf „hybrid“ umgestellt |
 
 Zu jedem Tunnel speichert das Tool: Anbieter-Eintrag, ursprünglichen Dateinamen, Standort, IDs aller angelegten Objekte, zugeordnete VLANs, Importdatum und Schlüsseldatum. Alle Objekte bekommen eine eindeutige Beschreibung, damit sie wiedergefunden werden.
 
@@ -114,6 +114,34 @@ Die Übersicht gruppiert alle Tunnel nach Anbieter-Eintrag → Typ (OpenVPN/Wire
 - Monitor-IP nachträglich zuweisen
 
 **Schutzprüfungen vor Deaktivieren und Löschen:** Steckt das Gateway noch in einer Policy-Regel oder Gateway-Gruppe des Users, ist die Aktion gesperrt. Das Tool zeigt, wo das Gateway benutzt wird. Grund: Beim Deaktivieren eines Gateways in einer Policy-Regel kann der Verkehr ungeschützt über WAN gehen.
+
+## NAT aufräumen
+
+Eine eigene Aktion (Button in der Übersicht) bringt **alle** Outbound-NAT-Regeln der pfSense in eine feste Ordnung, auch die des Users und die beim Wechsel auf „hybrid“ erzeugten „Auto created rule“. Sie läuft nur auf Knopfdruck, zeigt eine Vorschau vorher/nachher und ändert erst nach Bestätigung.
+
+**Sortierung:**
+
+- Gruppen nach Source, in der Interface-Reihenfolge der pfSense (LAN, dann die OPT-Interfaces wie unter Interfaces).
+- Innerhalb einer Source zuerst alle ISAKMP-/Static-Port-Regeln, dann die allgemeinen Regeln.
+- Innerhalb beider Blöcke die Ziel-Interfaces in fester Reihenfolge: WAN zuerst, dann die übrigen nach Interface-Reihenfolge.
+
+```
+I_DNS  -> WAN         ISAKMP
+I_DNS  -> VPN_FRA     ISAKMP
+I_DNS  -> WAN         *
+I_DNS  -> VPN_FRA     *
+I_LAN  -> WAN         ISAKMP
+...
+```
+
+**Verhalten darf sich nicht ändern:** Bei Outbound-NAT gewinnt die erste passende Regel desselben Ziel-Interfaces. Zwei Regeln auf demselben Ziel-Interface, deren Treffer sich überschneiden (z. B. „any“ vor einer bestimmten Source), behalten deshalb ihre Reihenfolge zueinander. Die Vorschau zeigt, wo die Sortierung deshalb nicht ganz erreicht wird.
+
+**Source auf „<Interface> subnets“ umstellen:**
+
+- Entspricht das Source-Netz einer Regel genau dem Subnetz eines Interfaces, wird es auf „<Interface> subnets“ umgestellt.
+- Passt es nicht genau (z. B. `192.168.0.0/23`, LAN ist aber `192.168.0.0/24`), fragt die Vorschau pro Regel: unverändert lassen, auf ein bestimmtes Interface umstellen oder in eine Regel pro abgedecktem Interface aufteilen. Vorausgewählt ist „unverändert lassen“, mit Hinweis, welche Interfaces das Netz abdeckt.
+
+Vom Paket angelegte Regeln (siehe „Was pro Tunnel angelegt wird“) sind schon passend angelegt und einsortiert.
 
 ## Erkennung manueller Änderungen
 
@@ -148,6 +176,7 @@ Der Leak-Check prüft pro VLAN, ob Verkehr bei ausgefallenem Tunnel ungeschützt
 - Gateway-Namen: nur Buchstaben, Ziffern, Unterstrich.
 - Listen-Abruf (Monitoring-Pool, Anbieterwerte) per Cron.
 - WireGuard-Paket muss installiert sein; OpenVPN ist im Basissystem.
+- Auf der Box prüfen: wie pfSense 2.9 „<Interface> subnets“ als Source einer Outbound-NAT-Regel in `config.xml` speichert, und ob Outbound-NAT Separatoren hat, die beim Sortieren mitwandern müssen.
 
 Geklärte Fragen (2026-12-02):
 
