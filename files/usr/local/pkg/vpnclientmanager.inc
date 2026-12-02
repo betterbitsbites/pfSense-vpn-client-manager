@@ -199,6 +199,234 @@ function vcm_settings_save($s) {
 	write_config('VPN Client Manager: settings saved');
 }
 
+/* ---------- providers ---------- */
+
+function vcm_providers() {
+	return vcm_list_get('providers');
+}
+
+function vcm_provider($id) {
+	foreach (vcm_providers() as $p) {
+		if (($p['id'] ?? '') === $id) {
+			return $p;
+		}
+	}
+	return null;
+}
+
+function vcm_provider_validate($p) {
+	$e = array();
+	$id = (string)($p['id'] ?? '');
+	$name = trim((string)($p['name'] ?? ''));
+	$short = strtoupper(trim((string)($p['short'] ?? '')));
+	if ($name === '' || vcm_sanitize_name($name) !== $name) {
+		$e[] = vcm_t('Provider name: only letters, digits and underscore, starting with a letter.');
+	}
+	if (!preg_match('/^[A-Z0-9]{2,6}$/', $short)) {
+		$e[] = vcm_t('Short name: 2-6 letters or digits.');
+	}
+	foreach (vcm_providers() as $o) {
+		if (($o['id'] ?? '') === $id) {
+			continue;
+		}
+		if ($name !== '' && strcasecmp($o['name'] ?? '', $name) === 0) {
+			$e[] = vcm_t('A provider named "%s" already exists.', $name);
+		}
+		if ($short !== '' && strcasecmp($o['short'] ?? '', $short) === 0) {
+			$e[] = vcm_t('Short name "%s" is already used by provider %s.', $short, $o['name'] ?? '');
+		}
+	}
+	$pat = (string)($p['pattern'] ?? '');
+	if ($pat !== '' && @preg_match($pat, '') === false) {
+		$e[] = vcm_t('Name pattern is not a valid regular expression.');
+	}
+	return $e;
+}
+
+/* Creates (no id) or replaces a provider; returns its id. Validation is up to the caller. */
+function vcm_provider_save($p) {
+	$rows = vcm_providers();
+	$id = (string)($p['id'] ?? '');
+	$row = array(
+		'id' => $id,
+		'name' => trim((string)($p['name'] ?? '')),
+		'short' => strtoupper(trim((string)($p['short'] ?? ''))),
+		'pattern' => (string)($p['pattern'] ?? ''),
+		'notes' => trim((string)($p['notes'] ?? '')),
+	);
+	$found = false;
+	if ($id !== '') {
+		foreach ($rows as $i => $o) {
+			if (($o['id'] ?? '') === $id) {
+				$rows[$i] = $row;
+				$found = true;
+			}
+		}
+	}
+	if (!$found) {
+		$row['id'] = $id = vcm_next_id('p');
+		$rows[] = $row;
+	}
+	vcm_list_set('providers', $rows);
+	write_config("VPN Client Manager: provider {$row['name']} saved");
+	return $id;
+}
+
+function vcm_provider_delete($id) {
+	$p = vcm_provider($id);
+	if ($p === null) {
+		return array(vcm_t('Unknown provider.'));
+	}
+	$n = count(vcm_entries($id));
+	if ($n > 0) {
+		return array(vcm_t('Provider %s still has %d entries.', $p['name'], $n));
+	}
+	vcm_list_set('providers', array_filter(vcm_providers(), function ($o) use ($id) {
+		return ($o['id'] ?? '') !== $id;
+	}));
+	write_config("VPN Client Manager: provider {$p['name']} deleted");
+	return array();
+}
+
+/* ---------- entries (accounts of a provider) ---------- */
+
+function vcm_entry_defaults() {
+	return array(
+		'id' => '', 'provider' => '', 'suffix' => '',
+		'ovpn_user' => '', 'ovpn_pass' => '',
+		'wg_privkey' => '', 'wg_address' => '',
+		'key_validity_days' => '', 'expiry_date' => '',
+		'warn_mode' => 'off', 'warn_days' => '',
+		'last_vlans' => '', 'last_vlans_mode' => 'same',
+	);
+}
+
+function vcm_entries($provider = null) {
+	$out = array();
+	foreach (vcm_list_get('entries') as $e) {
+		if ($provider === null || ($e['provider'] ?? '') === $provider) {
+			$out[] = array_merge(vcm_entry_defaults(), $e);
+		}
+	}
+	return $out;
+}
+
+function vcm_entry($id) {
+	foreach (vcm_entries() as $e) {
+		if ($e['id'] === $id) {
+			return $e;
+		}
+	}
+	return null;
+}
+
+/* "<provider>_<suffix>", e.g. Privado_Home */
+function vcm_entry_name($e) {
+	$p = vcm_provider($e['provider'] ?? '');
+	return ($p['name'] ?? '?') . '_' . ($e['suffix'] ?? '');
+}
+
+function vcm_valid_date($d) {
+	return preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', (string)$d, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+}
+
+function vcm_entry_validate($e) {
+	$e = array_merge(vcm_entry_defaults(), $e);
+	$err = array();
+	$p = vcm_provider($e['provider']);
+	if ($p === null) {
+		$err[] = vcm_t('Unknown provider.');
+	}
+	$suffix = trim((string)$e['suffix']);
+	if ($suffix === '' || !preg_match('/^[A-Za-z0-9_]+$/', $suffix)) {
+		$err[] = vcm_t('Entry name: only letters, digits and underscore.');
+	} elseif ($p !== null) {
+		foreach (vcm_entries($e['provider']) as $o) {
+			if ($o['id'] !== $e['id'] && strcasecmp($o['suffix'], $suffix) === 0) {
+				$err[] = vcm_t('An entry "%s" already exists.', vcm_entry_name($o));
+			}
+		}
+	}
+	if ($e['key_validity_days'] !== '' && !ctype_digit((string)$e['key_validity_days'])) {
+		$err[] = vcm_t('Key validity must be empty or a whole number of days (0 or more).');
+	}
+	if ($e['expiry_date'] !== '' && !vcm_valid_date($e['expiry_date'])) {
+		$err[] = vcm_t('Expiry date must be a valid date (YYYY-MM-DD).');
+	}
+	switch ($e['warn_mode']) {
+	case 'off':
+		break;
+	case 'days':
+		if (!ctype_digit((string)$e['warn_days']) || (int)$e['warn_days'] < 1) {
+			$err[] = vcm_t('Warn after: enter a number of days (1 or more).');
+		}
+		break;
+	case 'date':
+		if ($e['expiry_date'] === '') {
+			$err[] = vcm_t('Warning by expiry date needs an expiry date.');
+		}
+		break;
+	default:
+		$err[] = vcm_t('Unknown warning mode.');
+	}
+	return $err;
+}
+
+/*
+ * Creates (no id) or updates an entry; returns its id. Fields that are not
+ * given keep their stored value; an empty OpenVPN password keeps the stored one.
+ */
+function vcm_entry_save($e) {
+	$rows = vcm_list_get('entries');
+	$id = (string)($e['id'] ?? '');
+	$idx = null;
+	foreach ($rows as $i => $o) {
+		if ($id !== '' && ($o['id'] ?? '') === $id) {
+			$idx = $i;
+		}
+	}
+	$old = ($idx !== null) ? array_merge(vcm_entry_defaults(), $rows[$idx]) : vcm_entry_defaults();
+	$row = $old;
+	foreach (vcm_entry_defaults() as $k => $v) {
+		if ($k !== 'id' && array_key_exists($k, $e)) {
+			$row[$k] = trim((string)$e[$k]);
+		}
+	}
+	if (($e['ovpn_pass'] ?? '') === '') {
+		$row['ovpn_pass'] = $old['ovpn_pass'];
+	}
+	if ($idx === null) {
+		$row['id'] = $id = vcm_next_id('e');
+		$rows[] = $row;
+	} else {
+		$rows[$idx] = $row;
+	}
+	vcm_list_set('entries', $rows);
+	write_config('VPN Client Manager: entry ' . vcm_entry_name($row) . ' saved');
+	return $id;
+}
+
+function vcm_entry_delete($id) {
+	$e = vcm_entry($id);
+	if ($e === null) {
+		return array(vcm_t('Unknown entry.'));
+	}
+	$n = 0;
+	foreach (vcm_tunnels() as $t) {
+		if (($t['entry'] ?? '') === $id) {
+			$n++;
+		}
+	}
+	if ($n > 0) {
+		return array(vcm_t('Entry %s is still used by %d tunnels.', vcm_entry_name($e), $n));
+	}
+	vcm_list_set('entries', array_filter(vcm_list_get('entries'), function ($o) use ($id) {
+		return ($o['id'] ?? '') !== $id;
+	}));
+	write_config('VPN Client Manager: entry ' . vcm_entry_name($e) . ' deleted');
+	return array();
+}
+
 /* ---------- tunnels (created from phase 3 on) ---------- */
 
 function vcm_tunnels() {
