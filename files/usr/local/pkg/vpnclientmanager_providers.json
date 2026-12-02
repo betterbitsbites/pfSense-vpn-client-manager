@@ -1,0 +1,193 @@
+{
+  "version": 1,
+  "updated": "2026-12-02",
+  "providers": [
+    {
+      "id": "mullvad",
+      "names": ["Mullvad", "MullvadVPN"],
+      "short": "MULL",
+      "endpoint_domains": ["mullvad.net"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "One WireGuard key and tunnel address for all servers of an account. Keys from the website stay valid until revoked; the Mullvad app rotates only its own key, so use a separate key for pfSense.",
+      "confidence": "community",
+      "sources": ["https://mullvad.net/en/blog/2019/11/3/faster-rotation-wg-keys-and-static-ip-addresses"]
+    },
+    {
+      "id": "proton",
+      "names": ["Proton", "ProtonVPN", "Proton VPN"],
+      "short": "PROT",
+      "endpoint_domains": ["protonvpn.net", "protonvpn.com"],
+      "key_validity_days": 365,
+      "expiry_date_in_config": false,
+      "note": "WireGuard router configurations carry a certificate valid for up to one year; the expiry date is shown in the Proton account (Downloads > WireGuard) and can be extended there.",
+      "confidence": "community",
+      "sources": ["https://docs.opnsense.org/manual/how-tos/wireguard-client-proton.html", "https://github.com/passteque/gluetun/discussions/3023", "https://protonvpn.com/support/wireguard-key-rotation"]
+    },
+    {
+      "id": "nordvpn",
+      "names": ["NordVPN", "Nord"],
+      "short": "NORD",
+      "endpoint_domains": ["nordvpn.com"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "WireGuard (NordLynx) configuration files are available in the Nord Account under Manual configuration; the private key is the same for all servers.",
+      "confidence": "community",
+      "sources": ["https://nordvpn.com/blog/nordvpn-config-files/", "https://forum.mikrotik.com/t/how-to-configure-a-wireguard-vpn-connection-to-nordvpn-on-a-mikrotik-router-running-ros-v7-x/178901"]
+    },
+    {
+      "id": "surfshark",
+      "names": ["Surfshark"],
+      "short": "SURF",
+      "endpoint_domains": ["surfshark.com"],
+      "key_validity_days": 7,
+      "expiry_date_in_config": false,
+      "note": "WireGuard keys from manual setup are reported to expire after about 7 days unless renewed in the account; hardly suitable for permanent use on pfSense. OpenVPN is not affected.",
+      "confidence": "community",
+      "sources": ["https://forum.gl-inet.com/t/create-surfshark-wireguard-configuration-files-on-openwrt/21548", "https://support.surfshark.com/hc/en-us/articles/6585805595666"]
+    },
+    {
+      "id": "expressvpn",
+      "names": ["ExpressVPN", "Express"],
+      "short": "EXPR",
+      "endpoint_domains": ["expressnetw.com", "expressvpn.com"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "OpenVPN files and credentials are under Manual configuration in the account; the OpenVPN user name and password differ from the account login.",
+      "confidence": "unknown",
+      "sources": []
+    },
+    {
+      "id": "pia",
+      "names": ["PIA", "Private Internet Access", "PrivateInternetAccess"],
+      "short": "PIA",
+      "endpoint_domains": ["privacy.network", "privateinternetaccess.com"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "WireGuard keys are registered through PIA's API with a short-lived token; the tunnel address and key can change and must then be fetched again. OpenVPN files work without this.",
+      "confidence": "community",
+      "sources": ["https://helpdesk.privateinternetaccess.com/guides/linux/linux-manual-connection-scripts", "https://forum.netgate.com/post/1182196"]
+    },
+    {
+      "id": "cyberghost",
+      "names": ["CyberGhost", "CyberGhostVPN"],
+      "short": "CYBG",
+      "endpoint_domains": ["cg-dialup.net"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "OpenVPN user name and password from Manual configurations are separate from the account login.",
+      "confidence": "community",
+      "sources": ["https://forum.netgate.com/post/866528"]
+    },
+    {
+      "id": "ivpn",
+      "names": ["IVPN"],
+      "short": "IVPN",
+      "endpoint_domains": ["ivpn.net"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "The WireGuard public key is added in the IVPN account area, which assigns the tunnel address; one key for all servers.",
+      "confidence": "official",
+      "sources": ["https://www.ivpn.net/setup/router/pfsense-wireguard/"]
+    },
+    {
+      "id": "windscribe",
+      "names": ["Windscribe"],
+      "short": "WIND",
+      "endpoint_domains": ["windscribe.com"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "Config generator for OpenVPN and WireGuard (paid plans); select the existing key pair to reuse the router's key for further locations.",
+      "confidence": "official",
+      "sources": ["https://windscribe.com/features/config-generators"]
+    },
+    {
+      "id": "airvpn",
+      "names": ["AirVPN"],
+      "short": "AIRV",
+      "endpoint_domains": ["airvpn.org", "airservers.org"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "Config Generator in the client area for OpenVPN and WireGuard; keys belong to a device defined in the account.",
+      "confidence": "unknown",
+      "sources": []
+    },
+    {
+      "id": "hideme",
+      "names": ["hide.me", "hideme", "Hide.me VPN"],
+      "short": "HIDE",
+      "endpoint_domains": ["hideservers.net", "hide.me"],
+      "key_validity_days": 0,
+      "expiry_date_in_config": false,
+      "note": "The WireGuard key is generated per connection and becomes invalid after disconnecting; not suitable for static WireGuard tunnels on pfSense. Use OpenVPN.",
+      "confidence": "community",
+      "sources": ["https://docs.gl-inet.com/router/en/4/tutorials/how_to_get_configuration_files_from_wireguard_service_providers/"]
+    },
+    {
+      "id": "purevpn",
+      "names": ["PureVPN", "Pure"],
+      "short": "PURE",
+      "endpoint_domains": ["pointtoserver.com", "purevpn.net"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "OpenVPN files are offered on the PureVPN support site.",
+      "confidence": "unknown",
+      "sources": []
+    },
+    {
+      "id": "ipvanish",
+      "names": ["IPVanish"],
+      "short": "IPVA",
+      "endpoint_domains": ["ipvanish.com"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "",
+      "confidence": "unknown",
+      "sources": []
+    },
+    {
+      "id": "privado",
+      "names": ["Privado", "PrivadoVPN", "Privado VPN"],
+      "short": "PRIV",
+      "endpoint_domains": ["privado.io", "privadovpn.com"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "WireGuard and OpenVPN files under Control Panel > Manual Configuration.",
+      "confidence": "community",
+      "sources": ["https://www.tp-link.com/support/faq/4466"]
+    },
+    {
+      "id": "torguard",
+      "names": ["TorGuard"],
+      "short": "TORG",
+      "endpoint_domains": ["torguard.com", "torguard.org"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "",
+      "confidence": "unknown",
+      "sources": []
+    },
+    {
+      "id": "perfectprivacy",
+      "names": ["Perfect Privacy", "PerfectPrivacy"],
+      "short": "PERF",
+      "endpoint_domains": ["perfect-privacy.com"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "",
+      "confidence": "unknown",
+      "sources": []
+    },
+    {
+      "id": "azirevpn",
+      "names": ["AzireVPN", "Azire"],
+      "short": "AZIR",
+      "endpoint_domains": ["azirevpn.net", "azirevpn.com"],
+      "key_validity_days": null,
+      "expiry_date_in_config": false,
+      "note": "",
+      "confidence": "unknown",
+      "sources": []
+    }
+  ]
+}

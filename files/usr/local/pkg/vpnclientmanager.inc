@@ -202,6 +202,97 @@ function vcm_settings_save($s) {
 	write_config('VPN Client Manager: settings saved');
 }
 
+/* ---------- known provider values (built-in JSON list) ---------- */
+
+const VCM_PROVIDER_VALUES_FILE = '/usr/local/pkg/vpnclientmanager_providers.json';
+
+/* Errors of a provider values document (empty = valid) */
+function vcm_provider_values_validate($doc) {
+	$e = array();
+	if (!is_array($doc) || ($doc['version'] ?? null) !== 1 || !is_array($doc['providers'] ?? null)) {
+		return array(vcm_t('Provider values: expected version 1 with a list "providers".'));
+	}
+	$ids = array();
+	$shorts = array();
+	foreach ($doc['providers'] as $i => $p) {
+		$n = '#' . ($i + 1);
+		if (!is_array($p)) {
+			$e[] = vcm_t('Provider values %s: not an object.', $n);
+			continue;
+		}
+		if (!is_string($p['id'] ?? null) || !preg_match('/^[a-z0-9_-]+$/', $p['id'])) {
+			$e[] = vcm_t('Provider values %s: invalid id.', $n);
+		} elseif (isset($ids[$p['id']])) {
+			$e[] = vcm_t('Provider values %s: id "%s" is used twice.', $n, $p['id']);
+		} else {
+			$ids[$p['id']] = true;
+			$n = $p['id'];
+		}
+		foreach (array('names', 'endpoint_domains', 'sources') as $k) {
+			if (!is_array($p[$k] ?? null) || array_filter($p[$k], function ($x) { return !is_string($x); })) {
+				$e[] = vcm_t('Provider values %s: "%s" must be a list of texts.', $n, $k);
+			}
+		}
+		if (is_array($p['names'] ?? null) && !$p['names']) {
+			$e[] = vcm_t('Provider values %s: "%s" must not be empty.', $n, 'names');
+		}
+		if (!is_string($p['short'] ?? null) || !preg_match('/^[A-Z0-9]{2,6}$/', $p['short'])) {
+			$e[] = vcm_t('Provider values %s: short name must be 2-6 capital letters or digits.', $n);
+		} elseif (isset($shorts[$p['short']])) {
+			$e[] = vcm_t('Provider values %s: short name "%s" is used twice.', $n, $p['short']);
+		} else {
+			$shorts[$p['short']] = true;
+		}
+		if (!array_key_exists('key_validity_days', $p) || !($p['key_validity_days'] === null || (is_int($p['key_validity_days']) && $p['key_validity_days'] >= 0))) {
+			$e[] = vcm_t('Provider values %s: key validity must be a whole number of days or null.', $n);
+		}
+		if (!is_bool($p['expiry_date_in_config'] ?? null)) {
+			$e[] = vcm_t('Provider values %s: "%s" must be true or false.', $n, 'expiry_date_in_config');
+		}
+		if (!is_string($p['note'] ?? null)) {
+			$e[] = vcm_t('Provider values %s: "%s" must be a text.', $n, 'note');
+		}
+		if (!in_array($p['confidence'] ?? null, array('official', 'community', 'unknown'), true)) {
+			$e[] = vcm_t('Provider values %s: confidence must be official, community or unknown.', $n);
+		}
+	}
+	return $e;
+}
+
+/* Known provider values (built-in list; a downloaded list follows in a later version) */
+function vcm_provider_values() {
+	static $list = null;
+	if ($list === null) {
+		$doc = @json_decode((string)@file_get_contents(VCM_PROVIDER_VALUES_FILE), true);
+		$list = (is_array($doc) && !vcm_provider_values_validate($doc)) ? $doc['providers'] : array();
+	}
+	return $list;
+}
+
+/* Known values by provider name (case-insensitive) or by endpoint host name */
+function vcm_provider_value_find($name, $endpoint_host = '') {
+	$name = strtolower(trim((string)$name));
+	$host = strtolower(rtrim(trim((string)$endpoint_host), '.'));
+	foreach (vcm_provider_values() as $p) {
+		if ($name !== '') {
+			foreach ($p['names'] as $n) {
+				if (strtolower($n) === $name) {
+					return $p;
+				}
+			}
+		}
+		if ($host !== '') {
+			foreach ($p['endpoint_domains'] as $d) {
+				$d = strtolower($d);
+				if ($host === $d || substr($host, -strlen($d) - 1) === '.' . $d) {
+					return $p;
+				}
+			}
+		}
+	}
+	return null;
+}
+
 /* ---------- providers ---------- */
 
 function vcm_providers() {
