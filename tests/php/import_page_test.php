@@ -74,3 +74,14 @@ check(preg_match('/<option value="e2" selected>/', $o) === 1, 'entry preselected
 // german
 $o = render_page('vpn_vcm_import.php', array(), array(), $cfg, array('VCM_LANG' => 'de_DE'));
 check(strpos($o, '[Import]') !== false && strpos($o, 'Übersicht') !== false && !preg_match($bad, $o), 'german import page');
+// review I1: limit of PHP uploads shown and warned
+$many = array('files' => array());
+for ($i = 0; $i < (int)ini_get('max_file_uploads'); $i++) {
+	$many['files'][] = array('name' => "f$i.conf", 'content' => 'x');
+}
+$o = render_page('vpn_vcm_import.php', array('upload' => 'Upload', 'entry' => 'e1'), array(), $cfg, array(), $many);
+preg_match('/batch=([0-9a-f]{16})/', $o, $m);
+$o = render_page('vpn_vcm_import.php', array(), array('batch' => $m[1] ?? ''), $cfg);
+check(strpos($o, 'at most ' . ini_get('max_file_uploads')) !== false, 'warning at upload limit');
+$o = render_page('vpn_vcm_import.php', array(), array(), $cfg);
+check(strpos($o, (string)ini_get('max_file_uploads')) !== false, 'help shows upload limit');

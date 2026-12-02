@@ -130,3 +130,19 @@ $p['vlans'] = array('lan', 'evil');
 check(vcm_batch_apply_post($b, $p)['options']['vlans'] === array('lan'), 'unknown VLAN keys dropped');
 vcm_batch_delete($b['id']);
 check(!is_file($path), 'delete removes file');
+// review I1: rows whose fields were not posted (max_input_vars) stay unchanged
+$b8 = vcm_batch_apply_post($b, array('refresh' => '1', 'vlan_mode' => 'same', 'vlans' => array('lan'), 'key_validity_days' => '',
+	'include' => array(0 => 'yes'), 'country' => array(0 => 'DE'), 'city_code' => array(0 => 'FRA'), 'descr' => array(0 => ''),
+	'gw_name' => array(0 => ''), 'if_name' => array(0 => ''), 'dup_action' => array(0 => 'update')));
+$last = count($b['rows']) - 1;
+check($b8['rows'][$last]['include'] === $b['rows'][$last]['include'] && $b8['rows'][$last]['city_code'] === $b['rows'][$last]['city_code'], 'unposted row unchanged');
+// review I2: guessed location gets a warning
+$bg = vcm_batch_create('e1', array(array('name' => 'de-somewhere.conf', 'content' => file_get_contents("$F/de-fra.conf"))));
+check($bg['rows'][0]['loc_status'] === 'guess' && count($bg['rows'][0]['warnings']) >= 1, 'guess warned');
+// review M3: cleanup removes stale tmp files; deinstall removes the directory
+touch(VCM_IMPORT_DIR . '/0123456789abcdef.json.tmp', time() - 2 * 86400);
+vcm_batch_cleanup();
+check(!is_file(VCM_IMPORT_DIR . '/0123456789abcdef.json.tmp'), 'stale tmp removed');
+vcm_batch_save($b);
+ob_start(); vcm_deinstall(); ob_end_clean();
+check(!is_dir(VCM_IMPORT_DIR), 'deinstall removes import dir');

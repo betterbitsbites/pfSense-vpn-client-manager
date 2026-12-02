@@ -582,6 +582,7 @@ function vcm_install() {
  * interfaces, gateways and NAT rules the package created (they may be in use).
  */
 function vcm_deinstall() {
+	vcm_batch_remove_all();
 	log_error('VPN Client Manager removed. Its settings and all tunnels, interfaces, gateways and NAT rules it created were kept.');
 	return true;
 }

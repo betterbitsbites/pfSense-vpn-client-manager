@@ -23,7 +23,7 @@ $cases = array(
 	'us-washington.conf' => 'US/WAS/Washington/full',
 	'de-udp-server.conf' => 'DE///country',
 	'usa-nyc.conf' => 'US/NYC/New York/full',
-	'de-leipzig.conf' => 'DE/LEI/Leipzig/full',
+	'de-leipzig.conf' => 'DE/LEI/Leipzig/guess',
 );
 foreach ($cases as $f => $want) {
 	$got = loc($f);
@@ -36,3 +36,8 @@ check(loc('de-fra.conf', '/^nomatch$/') === 'DE/FRA/Frankfurt/full', 'pattern wi
 // own codes from the settings
 config_set_path(VCM_CFG . '/settings', array('location_codes' => 'XYZ=Testcity'));
 check(loc('de-xyz.conf') === 'DE/XYZ/Testcity/full', 'own code');
+// review I2: domain parts are not a city; unknown city words are only a guess
+check(loc('de1012.nordvpn.com.udp.ovpn') === 'DE///country', 'nordvpn domain ignored');
+check(loc('node-de-12.protonvpn.net.udp.ovpn') === 'DE///country', 'protonvpn domain ignored');
+check(loc('us-free-01.protonvpn.net.udp.ovpn') === 'US///country', 'free server with domain');
+check(vcm_location_detect('to-be-removed.conf')['status'] === 'guess', 'unknown city word is a guess');

@@ -55,6 +55,7 @@ if (isset($_POST['upload'])) {
 		$input_errors[] = vcm_t('No files uploaded.');
 	} else {
 		$b = vcm_batch_create($entry_id, $uploads);
+		$b['options']['upload_limit_hit'] = (count($f['name']) >= (int)ini_get('max_file_uploads'));
 		vcm_batch_save($b);
 		vcm_redirect('vpn_vcm_import.php?batch=' . $b['id']);
 	}
@@ -97,7 +98,8 @@ if ($batch === null) {
 	$section->addInput(new Form_Input('files[]', vcm_t('Files'), 'file', null))
 		->setAttribute('multiple', 'multiple')
 		->setAttribute('accept', '.conf,.ovpn,.crt,.pem,.key,.txt')
-		->setHelp(vcm_t('Several WireGuard (.conf) and OpenVPN (.ovpn) files, mixed. Add certificate or key files that the .ovpn files refer to. Nothing is created yet: a preview follows.'));
+		->setHelp(vcm_t('Several WireGuard (.conf) and OpenVPN (.ovpn) files, mixed. Add certificate or key files that the .ovpn files refer to. Nothing is created yet: a preview follows.')
+			. ' ' . vcm_t('PHP accepts at most %d files per upload; upload more files in several imports.', (int)ini_get('max_file_uploads')));
 	$form->add($section);
 	print $form;
 	include('foot.inc');
@@ -123,6 +125,9 @@ if ($rejected) {
 	print_info_box(vcm_t('These files were not imported:') . '<ul>' . $li . '</ul>', 'warning', false);
 }
 $notes = array();
+if (!empty($opt['upload_limit_hit'])) {
+	print_info_box(htmlspecialchars(vcm_t('PHP accepts at most %d files per upload. Further files may have been dropped – check the list and import the rest separately.', (int)ini_get('max_file_uploads'))), 'warning', false);
+}
 if ($opt['shared_wg']) {
 	$notes[] = vcm_t('All WireGuard files share one key and the address %s – the key will be stored with the entry.', $opt['shared_wg']['address']);
 }

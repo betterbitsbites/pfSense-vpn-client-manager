@@ -455,6 +455,14 @@ function vcm_tokens_match($tokens, $i, $index) {
 function vcm_location_detect($filename, $pattern = '') {
 	$base = strtolower(basename((string)$filename));
 	$base = preg_replace('/(\.(conf|ovpn|wg|txt))+$/', '', $base);
+	/* host names like de1012.nordvpn.com.udp: drop the domain and everything after it */
+	$parts = explode('.', $base);
+	foreach ($parts as $k => $part) {
+		if ($k >= 2 && in_array($part, array('com', 'net', 'org', 'io', 'me', 'co', 'cc', 'to', 'vpn', 'app', 'network'), true)) {
+			$base = implode('.', array_slice($parts, 0, $k - 1));
+			break;
+		}
+	}
 	$countries = vcm_country_index();
 	$names = vcm_location_name_index();
 	$table = vcm_location_table();
@@ -536,9 +544,13 @@ function vcm_location_detect($filename, $pattern = '') {
 			if (preg_match('/^[a-z]{4,}$/', $tokens[$i]) && !in_array($tokens[$i], vcm_location_stopwords(), true)) {
 				$res['city_code'] = strtoupper(substr($tokens[$i], 0, 3));
 				$res['city'] = ucfirst($tokens[$i]);
+				$res['status'] = 'guess';
 				break;
 			}
 		}
+	}
+	if ($res['status'] === 'guess') {
+		return $res;
 	}
 	if ($res['city_code'] !== '') {
 		$res['status'] = 'full';
@@ -836,6 +848,8 @@ function vcm_batch_create($entry_id, $uploads) {
 		$warn = $p['warnings'];
 		if ($loc['status'] === 'none') {
 			$warn[] = vcm_t('Location not detected – import only after confirmation.');
+		} elseif ($loc['status'] === 'guess') {
+			$warn[] = vcm_t('City %s is only guessed from the file name – please check.', $loc['city_code']);
 		}
 		$b['rows'][] = array('file' => $i, 'n' => ++$n, 'include' => ($loc['status'] !== 'none'),
 			'country' => $loc['country'], 'city_code' => $loc['city_code'], 'city' => $loc['city'],
@@ -896,6 +910,12 @@ function vcm_batch_delete($id) {
 /* Deletes expired batches; returns how many */
 function vcm_batch_cleanup() {
 	$n = 0;
+	foreach (glob(VCM_IMPORT_DIR . '/*.json.tmp') ?: array() as $f) {
+		if (@filemtime($f) < time() - VCM_IMPORT_TTL) {
+			@unlink($f);
+			$n++;
+		}
+	}
 	foreach (glob(VCM_IMPORT_DIR . '/*.json') ?: array() as $f) {
 		$b = json_decode((string)@file_get_contents($f), true);
 		if (!is_array($b) || ($b['created'] ?? 0) < time() - VCM_IMPORT_TTL) {
@@ -904,6 +924,14 @@ function vcm_batch_cleanup() {
 		}
 	}
 	return $n;
+}
+
+/* Removes all batches and the directory (they hold private keys) */
+function vcm_batch_remove_all() {
+	foreach (glob(VCM_IMPORT_DIR . '/*') ?: array() as $f) {
+		@unlink($f);
+	}
+	@rmdir(VCM_IMPORT_DIR);
 }
 
 /* Takes over the inputs of the preview form */
@@ -923,6 +951,9 @@ function vcm_batch_apply_post($b, $post) {
 		return $out;
 	};
 	foreach ($b['rows'] as $i => $r) {
+		if (!isset($post['dup_action'][$i])) {
+			continue; /* row not posted (e.g. cut off by max_input_vars): keep it */
+		}
 		$r['include'] = !empty($post['include'][$i]);
 		$c = strtoupper($s('country', $i));
 		$r['country'] = preg_match('/^[A-Z]{2}$/', $c) ? $c : '';
@@ -931,8 +962,9 @@ function vcm_batch_apply_post($b, $post) {
 		if ($cc !== $r['city_code']) {
 			$r['city'] = ($cc !== '') ? (string)vcm_location_city($cc) : '';
 		}
+		$was_guess = ($r['loc_status'] === 'guess' && $cc === $r['city_code']);
 		$r['city_code'] = $cc;
-		$r['loc_status'] = ($cc !== '') ? 'full' : (($r['country'] !== '') ? 'country' : 'none');
+		$r['loc_status'] = $was_guess ? 'guess' : (($cc !== '') ? 'full' : (($r['country'] !== '') ? 'country' : 'none'));
 		$d = $s('descr', $i);
 		if ($d !== '' && $d !== $r['descr']) {
 			$r['descr'] = vcm_sanitize_name($d, 60);
