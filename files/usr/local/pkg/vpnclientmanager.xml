@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!DOCTYPE packagegui SYSTEM "../schema/packages.dtd">
+<?xml-stylesheet type="text/xsl" href="../xsl/package.xsl"?>
+<packagegui>
+	<copyright>
+	<![CDATA[
+/*
+ * vpnclientmanager.xml
+ * Licensed under the Apache License, Version 2.0
+ */
+	]]>
+	</copyright>
+	<name>vpnclientmanager</name>
+	<version>%%PKGVERSION%%</version>
+	<title>VPN: VPN Client Manager</title>
+	<include_file>/usr/local/pkg/vpnclientmanager.inc</include_file>
+	<menu>
+		<name>VPN Client Manager</name>
+		<tooltiptext>Import and manage VPN client connections (WireGuard, OpenVPN)</tooltiptext>
+		<section>VPN</section>
+		<url>/vpn_vcm_overview.php</url>
+	</menu>
+	<custom_php_install_command>
+		vcm_install();
+	</custom_php_install_command>
+	<custom_php_deinstall_command>
+		vcm_deinstall();
+	</custom_php_deinstall_command>
+</packagegui>

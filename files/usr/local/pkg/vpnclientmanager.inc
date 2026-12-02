@@ -526,3 +526,28 @@ function vcm_entry_delete($id) {
 function vcm_tunnels() {
 	return vcm_list_get('tunnels');
 }
+
+/* ---------- package install / deinstall ---------- */
+
+/* Adds missing settings with their defaults; existing values stay */
+function vcm_install() {
+	$cur = config_get_path(VCM_CFG . '/settings', array());
+	if (!is_array($cur)) {
+		$cur = array();
+	}
+	$new = array_merge(vcm_settings_defaults(), $cur);
+	if ($new !== $cur) {
+		config_set_path(VCM_CFG . '/settings', $new);
+		write_config('VPN Client Manager: default settings added');
+	}
+	return true;
+}
+
+/*
+ * Deinstall keeps everything: settings, providers, entries and all tunnels,
+ * interfaces, gateways and NAT rules the package created (they may be in use).
+ */
+function vcm_deinstall() {
+	log_error('VPN Client Manager removed. Its settings and all tunnels, interfaces, gateways and NAT rules it created were kept.');
+	return true;
+}

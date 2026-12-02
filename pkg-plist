@@ -1,0 +1,11 @@
+%%DATADIR%%/info.xml
+/etc/inc/priv/vpnclientmanager.priv.inc
+pkg/vpnclientmanager_i18n.inc
+pkg/vpnclientmanager.inc
+pkg/vpnclientmanager_locations.inc
+pkg/vpnclientmanager_providers.json
+pkg/vpnclientmanager.xml
+www/vpn_vcm_overview.php
+www/vpn_vcm_providers.php
+www/vpn_vcm_settings.php
+@dir /etc/inc/priv

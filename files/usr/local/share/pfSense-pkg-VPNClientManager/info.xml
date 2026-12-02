@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<pfsensepkgs>
+<package>
+	<name>VPNClientManager</name>
+	<internal_name>vpnclientmanager</internal_name>
+	<descr><![CDATA[Imports WireGuard and OpenVPN client configurations of VPN providers in bulk and manages them: tunnel, interface, gateway with monitor IP and outbound NAT per server.]]></descr>
+	<website>https://github.com/betterbitsbites/pfSense-vpn-client-manager</website>
+	<category>Security</category>
+	<version>%%PKGVERSION%%</version>
+	<configurationfile>vpnclientmanager.xml</configurationfile>
+	<maintainer>local</maintainer>
+</package>
+</pfsensepkgs>
