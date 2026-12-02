@@ -189,6 +189,7 @@ if ($act === 'entry') {
 					<td><?=htmlspecialchars($e['key_validity_days'] !== '' ? vcm_t('%d days', (int)$e['key_validity_days']) : '')?></td>
 					<td><?=htmlspecialchars($warn)?></td>
 					<td>
+						<a class="fa-solid fa-upload" title="<?=vcm_t('Import files for this entry')?>" href="vpn_vcm_import.php?entry=<?=urlencode($e['id'])?>"></a>
 						<a class="fa-solid fa-pencil" title="<?=vcm_t('Edit entry')?>" href="?act=entry&amp;id=<?=urlencode($e['id'])?>"></a>
 						<a class="fa-solid fa-trash-can" title="<?=vcm_t('Delete entry')?>" href="?delete_entry=1&amp;id=<?=urlencode($e['id'])?>" usepost></a>
 					</td>

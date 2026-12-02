@@ -67,6 +67,7 @@ function write_config($m = '') {
 	}
 }
 function log_error($m) { echo "LOG: $m\n"; }
+function pfSenseHeader($url) { echo "HEADER: Location: $url\n"; }
 function gettext($s) { return $s; }
 function print_input_errors($e) { echo "ERRORS: " . implode(' | ', $e) . "\n"; }
 function print_info_box($m, $t = 'info', $x = true) { echo "INFO[$t]: $m\n"; }
@@ -163,7 +164,9 @@ class Form {
 	}
 	function add($s) { $this->sections[] = $s; return $s; }
 	function addGlobal($i) { $this->globals[] = $i; return $i; }
+	public $multipart = false;
+	function setMultipartEncoding() { $this->multipart = true; return $this; }
 	function __toString() {
-		return "<form method=\"post\">\n" . implode('', array_map('strval', $this->globals)) . implode('', array_map('strval', $this->sections)) . ($this->submit ? (string)$this->submit : '') . "</form>\n";
+		return "<form method=\"post\"" . ($this->multipart ? ' enctype="multipart/form-data"' : '') . ">\n" . implode('', array_map('strval', $this->globals)) . implode('', array_map('strval', $this->sections)) . ($this->submit ? (string)$this->submit : '') . "</form>\n";
 	}
 }

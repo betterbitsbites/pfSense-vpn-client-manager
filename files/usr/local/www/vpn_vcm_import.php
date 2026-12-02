@@ -1,0 +1,244 @@
+<?php
+/*
+ * vpn_vcm_import.php
+ *
+ * VPN Client Manager: upload WireGuard/OpenVPN files of a provider entry and
+ * review them in a preview. Creating the tunnels follows in version 0.3.0.
+ * Licensed under the Apache License, Version 2.0
+ */
+##|+PRIV
+##|*IDENT=page-vpn-vpnclientmanager
+##|*NAME=VPN: VPN Client Manager
+##|*DESCR=Allow access to the VPN Client Manager pages.
+##|*MATCH=vpn_vcm_*
+##|-PRIV
+
+require_once('guiconfig.inc');
+require_once('/usr/local/pkg/vpnclientmanager.inc');
+
+$pgtitle = array(gettext('VPN'), vcm_t('VPN Client Manager'), vcm_t('Import'));
+$pglinks = array('', 'vpn_vcm_overview.php', '@self');
+
+function vcm_redirect($url) {
+	pfSenseHeader($url);
+	exit;
+}
+
+vcm_batch_cleanup();
+
+$input_errors = array();
+$batch_id = is_string($_GET['batch'] ?? null) ? $_GET['batch'] : '';
+$batch = null;
+if ($batch_id !== '') {
+	$batch = vcm_batch_load($batch_id);
+	if ($batch === null) {
+		$input_errors[] = vcm_t('This import no longer exists or has expired. Please upload the files again.');
+	}
+}
+
+if (isset($_POST['upload'])) {
+	$entry_id = is_string($_POST['entry'] ?? null) ? $_POST['entry'] : '';
+	$uploads = array();
+	$f = $_FILES['files'] ?? null;
+	if (is_array($f) && is_array($f['name'] ?? null)) {
+		foreach ($f['name'] as $i => $name) {
+			if (($f['error'][$i] ?? 1) === UPLOAD_ERR_OK && is_string($f['tmp_name'][$i] ?? null)) {
+				$uploads[] = array('name' => (string)$name, 'content' => (string)file_get_contents($f['tmp_name'][$i]));
+			} elseif (($f['error'][$i] ?? 0) !== UPLOAD_ERR_NO_FILE) {
+				$uploads[] = array('name' => (string)$name, 'content' => '');
+			}
+		}
+	}
+	if (vcm_entry($entry_id) === null) {
+		$input_errors[] = vcm_t('Unknown entry.');
+	} elseif (!$uploads) {
+		$input_errors[] = vcm_t('No files uploaded.');
+	} else {
+		$b = vcm_batch_create($entry_id, $uploads);
+		vcm_batch_save($b);
+		vcm_redirect('vpn_vcm_import.php?batch=' . $b['id']);
+	}
+} elseif ($batch !== null && isset($_POST['refresh'])) {
+	vcm_batch_save(vcm_batch_apply_post($batch, $_POST));
+	vcm_redirect('vpn_vcm_import.php?batch=' . $batch['id']);
+} elseif (isset($_POST['cancel'])) {
+	vcm_batch_delete($batch_id);
+	vcm_redirect('vpn_vcm_import.php');
+}
+
+include('head.inc');
+if ($input_errors) {
+	print_input_errors($input_errors);
+}
+vcm_tabs('import');
+
+$h = function ($s) {
+	return htmlspecialchars((string)$s);
+};
+
+/* ---------- step 1: entry and files ---------- */
+
+if ($batch === null) {
+	$entries = array();
+	foreach (vcm_entries() as $e) {
+		$entries[$e['id']] = vcm_entry_name($e);
+	}
+	if (!$entries) {
+		print_info_box(vcm_t('Create a provider and an entry first.') . ' <a href="vpn_vcm_providers.php">' . vcm_t('Providers') . '</a>', 'info', false);
+		include('foot.inc');
+		exit;
+	}
+	$sel = is_string($_GET['entry'] ?? null) && isset($entries[$_GET['entry']]) ? $_GET['entry'] : array_key_first($entries);
+	$form = new Form(new Form_Button('upload', vcm_t('Upload and preview'), null, 'fa-solid fa-upload'));
+	$form->setMultipartEncoding();
+	$section = new Form_Section(vcm_t('Import VPN files'));
+	$section->addInput(new Form_Select('entry', vcm_t('Entry'), $sel, $entries))
+		->setHelp(vcm_t('The provider account the servers belong to. Applies to all files of this upload.'));
+	$section->addInput(new Form_Input('files[]', vcm_t('Files'), 'file', null))
+		->setAttribute('multiple', 'multiple')
+		->setAttribute('accept', '.conf,.ovpn,.crt,.pem,.key,.txt')
+		->setHelp(vcm_t('Several WireGuard (.conf) and OpenVPN (.ovpn) files, mixed. Add certificate or key files that the .ovpn files refer to. Nothing is created yet: a preview follows.'));
+	$form->add($section);
+	print $form;
+	include('foot.inc');
+	exit;
+}
+
+/* ---------- preview ---------- */
+
+$entry = vcm_entry($batch['entry']);
+$prov = $entry ? vcm_provider($entry['provider']) : null;
+$lan = vcm_lan_interfaces();
+$opt = $batch['options'];
+$per_tunnel = ($opt['vlan_mode'] === 'per_tunnel');
+
+$rejected = array_filter($batch['files'], function ($f) {
+	return $f['status'] === 'rejected';
+});
+if ($rejected) {
+	$li = '';
+	foreach ($rejected as $f) {
+		$li .= '<li><strong>' . $h($f['name']) . '</strong>: ' . $h($f['reason']) . '</li>';
+	}
+	print_info_box(vcm_t('These files were not imported:') . '<ul>' . $li . '</ul>', 'warning', false);
+}
+$notes = array();
+if ($opt['shared_wg']) {
+	$notes[] = vcm_t('All WireGuard files share one key and the address %s – the key will be stored with the entry.', $opt['shared_wg']['address']);
+}
+if ($opt['key_warning'] !== '') {
+	$notes[] = $opt['key_warning'];
+}
+if ($opt['key_hint'] !== '') {
+	$notes[] = $opt['key_hint'];
+}
+if ($opt['vlans_dropped']) {
+	$notes[] = vcm_t('These interfaces of the last choice no longer exist and were removed: %s', implode(', ', $opt['vlans_dropped']));
+}
+if ($notes) {
+	print_info_box('<ul><li>' . implode('</li><li>', array_map($h, $notes)) . '</li></ul>', 'info', false);
+}
+?>
+<form method="post" action="vpn_vcm_import.php?batch=<?=$h($batch['id'])?>">
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=$h(vcm_t('Preview for %s (%d servers)', $entry ? vcm_entry_name($entry) : '?', count($batch['rows'])))?></h2></div>
+	<div class="panel-body table-responsive">
+		<table class="table table-striped table-hover table-condensed">
+			<thead><tr>
+				<th><?=vcm_t('Import')?></th><th><?=vcm_t('Type')?></th><th><?=vcm_t('File')?></th>
+				<th><?=vcm_t('Country')?></th><th><?=vcm_t('City code')?></th><th><?=vcm_t('City')?></th>
+				<th><?=vcm_t('Description')?></th><th><?=vcm_t('Gateway name')?></th><th><?=vcm_t('Interface name')?></th>
+				<th><?=vcm_t('Already imported')?></th>
+<?php if ($per_tunnel): ?>
+				<th><?=vcm_t('VLANs')?></th>
+<?php endif; ?>
+				<th><?=vcm_t('Notes')?></th>
+			</tr></thead>
+			<tbody>
+<?php foreach ($batch['rows'] as $i => $r):
+	$f = $batch['files'][$r['file']];
+	$p = $f['parsed'];
+	$server = ($f['type'] === 'wg') ? $p['peer']['endpoint_host'] . ':' . $p['peer']['endpoint_port'] : $p['remotes'][0]['host'] . ':' . $p['remotes'][0]['port'];
+?>
+				<tr<?=($r['loc_status'] === 'none') ? ' class="warning"' : ''?>>
+					<td><input type="checkbox" name="include[<?=$i?>]" value="yes"<?=$r['include'] ? ' checked' : ''?>></td>
+					<td><?=($f['type'] === 'wg') ? 'WG' : 'OVPN'?></td>
+					<td><?=$h($f['name'])?><br><small><?=$h($server)?></small></td>
+					<td><input class="form-control input-sm" size="2" name="country[<?=$i?>]" value="<?=$h($r['country'])?>"></td>
+					<td><input class="form-control input-sm" size="5" name="city_code[<?=$i?>]" value="<?=$h($r['city_code'])?>"></td>
+					<td><?=$h($r['city'])?></td>
+					<td><input class="form-control input-sm" name="descr[<?=$i?>]" value="<?=$h($r['descr'])?>"></td>
+					<td><input class="form-control input-sm" name="gw_name[<?=$i?>]" value="<?=$h($r['gw_name'])?>"></td>
+					<td><input class="form-control input-sm" name="if_name[<?=$i?>]" value="<?=$h($r['if_name'])?>"></td>
+					<td>
+<?php if ($r['dup_tunnel'] !== ''): ?>
+						<select class="form-control input-sm" name="dup_action[<?=$i?>]">
+<?php foreach (array('update' => vcm_t('Update existing'), 'new' => vcm_t('Create additionally'), 'skip' => vcm_t('Skip')) as $k => $v): ?>
+							<option value="<?=$k?>"<?=($r['dup_action'] === $k) ? ' selected' : ''?>><?=$h($v)?></option>
+<?php endforeach; ?>
+						</select>
+<?php else: ?>
+						<input type="hidden" name="dup_action[<?=$i?>]" value="update"><?=vcm_t('no')?>
+<?php endif; ?>
+					</td>
+<?php if ($per_tunnel): ?>
+					<td>
+<?php foreach ($lan as $k => $l): ?>
+						<label class="checkbox-inline"><input type="checkbox" name="row_vlans[<?=$i?>][]" value="<?=$h($k)?>"<?=in_array($k, $r['vlans'], true) ? ' checked' : ''?>><?=$h($l['descr'])?></label>
+<?php endforeach; ?>
+					</td>
+<?php endif; ?>
+					<td>
+<?php foreach ($r['errors'] as $x): ?>
+						<div class="text-danger"><?=$h($x)?></div>
+<?php endforeach; ?>
+<?php foreach ($r['warnings'] as $x): ?>
+						<div><small><?=$h($x)?></small></div>
+<?php endforeach; ?>
+					</td>
+				</tr>
+<?php endforeach; ?>
+			</tbody>
+		</table>
+	</div>
+</div>
+
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('VLANs for the outbound NAT rules')?></h2></div>
+	<div class="panel-body">
+		<label class="radio-inline"><input type="radio" name="vlan_mode" value="same"<?=$per_tunnel ? '' : ' checked'?>><?=vcm_t('Same for all tunnels')?></label>
+		<label class="radio-inline"><input type="radio" name="vlan_mode" value="per_tunnel"<?=$per_tunnel ? ' checked' : ''?>><?=vcm_t('Per tunnel')?></label>
+		<p class="help-block"><?=vcm_t('After switching the mode, click "Update preview".')?></p>
+<?php if (!$per_tunnel): ?>
+		<div>
+<?php foreach ($lan as $k => $l): ?>
+			<label class="checkbox-inline"><input type="checkbox" name="vlans[]" value="<?=$h($k)?>"<?=in_array($k, $opt['vlans'], true) ? ' checked' : ''?>><?=$h($l['descr'])?> <small>(<?=$h($l['subnet'])?>)</small></label>
+<?php endforeach; ?>
+		</div>
+<?php endif; ?>
+	</div>
+</div>
+
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Key validity')?></h2></div>
+	<div class="panel-body">
+		<input class="form-control" style="max-width: 10em" type="number" min="0" name="key_validity_days" value="<?=$h($opt['key_validity_days'])?>">
+		<p class="help-block"><?=vcm_t('Days the keys of this provider stay valid (0 = per connection, empty = unknown or unlimited).')?></p>
+	</div>
+</div>
+
+<?php
+$errors = vcm_batch_errors($batch);
+if ($errors) {
+	print_info_box(vcm_t('Before the tunnels can be created:') . '<ul><li>' . implode('</li><li>', array_map($h, $errors)) . '</li></ul>', 'warning', false);
+}
+?>
+<nav class="action-buttons">
+	<button type="submit" name="refresh" value="1" class="btn btn-primary"><i class="fa-solid fa-arrows-rotate icon-embed-btn"></i><?=vcm_t('Update preview')?></button>
+	<button type="submit" name="create" value="1" class="btn btn-success" disabled title="<?=vcm_t('Creating tunnels follows in version 0.3.0.')?>"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Create')?></button>
+	<button type="submit" name="cancel" value="1" class="btn btn-danger"><i class="fa-solid fa-xmark icon-embed-btn"></i><?=vcm_t('Cancel import')?></button>
+</nav>
+<p class="help-block"><?=vcm_t('Creating tunnels follows in version 0.3.0.')?></p>
+</form>
+<?php
+include('foot.inc');
