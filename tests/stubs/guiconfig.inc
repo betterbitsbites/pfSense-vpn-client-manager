@@ -9,7 +9,7 @@ $config = array(
 	'system' => array('language' => getenv('VCM_LANG') ?: 'en_US'),
 	'interfaces' => array(
 		'wan' => array('descr' => 'WAN', 'if' => 'em0', 'ipaddr' => 'dhcp'),
-		'lan' => array('descr' => 'LAN', 'if' => 'em1', 'ipaddr' => '10.0.10.1', 'subnet' => '24'),
+		'lan' => array('descr' => 'LAN', 'if' => 'em1', 'ipaddr' => '10.0.10.1', 'subnet' => '24', 'enable' => ''),
 		'opt1' => array('descr' => 'IOT', 'if' => 'em1.20', 'ipaddr' => '10.0.20.1', 'subnet' => '24', 'enable' => ''),
 		'opt2' => array('descr' => 'GUEST', 'if' => 'em1.30', 'ipaddr' => '10.0.30.1', 'subnet' => '24', 'enable' => ''),
 	),

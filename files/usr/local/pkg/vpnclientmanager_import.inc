@@ -547,3 +547,202 @@ function vcm_location_detect($filename, $pattern = '') {
 	}
 	return $res;
 }
+
+/* ---------- derived values: names, duplicates, VLANs, key validity ---------- */
+
+/* Names already used on this pfSense: gateways and interface descriptions */
+function vcm_taken_names() {
+	$gw = array();
+	foreach ((array)config_get_path('gateways/gateway_item', array()) as $g) {
+		if (is_array($g) && ($g['name'] ?? '') !== '') {
+			$gw[] = $g['name'];
+		}
+	}
+	$if = array();
+	foreach ((array)config_get_path('interfaces', array()) as $k => $i) {
+		if (is_array($i)) {
+			$if[] = ($i['descr'] ?? '') !== '' ? $i['descr'] : strtoupper($k);
+		}
+	}
+	return array('gw' => $gw, 'if' => $if);
+}
+
+/*
+ * Description, gateway and interface name of an import row (not yet unique).
+ * $row: n (number in the batch, from 1), country, city_code; $file: type, name, parsed.
+ */
+function vcm_row_names($row, $file, $entry, $provider, $settings) {
+	$wg = ($file['type'] === 'wg');
+	$loc = ($row['city_code'] ?? '') !== '' ? $row['city_code'] : (($row['country'] ?? '') !== '' ? $row['country'] : 'XX');
+	$vars = array('T' => $wg ? 'W' : 'O', 'LOC' => $loc, 'SHORT' => $provider['short'] ?? '');
+	switch ($settings['naming_method']) {
+	case 'endpoint':
+		$host = $wg ? ($file['parsed']['peer']['endpoint_host'] ?? '') : ($file['parsed']['remotes'][0]['host'] ?? '');
+		$descr = $host;
+		break;
+	case 'prefix':
+		$descr = $settings['name_prefix'] . '_' . sprintf('%02d', (int)($row['n'] ?? 1));
+		break;
+	default:
+		$descr = preg_replace('/(\.(conf|ovpn|wg|txt))+$/i', '', basename($file['name']));
+	}
+	if ($settings['type_suffix'] === 'on') {
+		$descr .= $wg ? '_WG' : '_OVPN';
+	}
+	return array(
+		'descr' => vcm_sanitize_name($descr, 60),
+		'gw_name' => vcm_name_render($settings['gw_template'], $vars),
+		'if_name' => vcm_name_render($settings['if_template'], $vars),
+	);
+}
+
+/* Gateway name and interface description of an existing tunnel */
+function vcm_tunnel_names($tid) {
+	foreach (vcm_tunnels() as $t) {
+		if (($t['id'] ?? '') === $tid) {
+			$if = (string)($t['if_key'] ?? '');
+			return array('gw' => (string)($t['gw_name'] ?? ''),
+				'if' => ($if !== '') ? (string)config_get_path("interfaces/{$if}/descr", '') : '');
+		}
+	}
+	return array('gw' => '', 'if' => '');
+}
+
+/*
+ * Makes gw_name/if_name of the included rows unique against $taken
+ * (array('gw' => [...], 'if' => [...])) and the rows before. Rows with
+ * manual_names keep their names and get an error on a conflict instead.
+ */
+function vcm_rows_make_unique($rows, $taken) {
+	$used = array('gw' => array(), 'if' => array());
+	foreach (array('gw', 'if') as $k) {
+		foreach ($taken[$k] ?? array() as $n) {
+			$used[$k][strtolower($n)] = ($used[$k][strtolower($n)] ?? 0) + 1;
+		}
+	}
+	/* a tunnel being updated gives its own names free */
+	foreach ($rows as $r) {
+		if (!empty($r['include']) && ($r['dup_action'] ?? '') === 'update' && ($r['dup_tunnel'] ?? '') !== '') {
+			$own = vcm_tunnel_names($r['dup_tunnel']);
+			foreach (array('gw', 'if') as $k) {
+				$l = strtolower($own[$k]);
+				if ($l !== '' && !empty($used[$k][$l])) {
+					$used[$k][$l]--;
+				}
+			}
+		}
+	}
+	foreach ($rows as $i => $r) {
+		$rows[$i]['errors'] = array();
+		if (empty($r['include']) || ($r['dup_action'] ?? '') === 'skip') {
+			continue;
+		}
+		foreach (array('gw' => 'gw_name', 'if' => 'if_name') as $k => $f) {
+			$name = (string)$r[$f];
+			$taken_now = array_keys(array_filter($used[$k]));
+			if (!empty($r['manual_names'])) {
+				if (!empty($used[$k][strtolower($name)])) {
+					$rows[$i]['errors'][] = ($k === 'gw')
+						? vcm_t('Gateway name %s is already taken.', $name)
+						: vcm_t('Interface name %s is already taken.', $name);
+				}
+			} else {
+				$name = vcm_name_unique($name, $taken_now);
+				$rows[$i][$f] = $name;
+			}
+			$used[$k][strtolower($name)] = ($used[$k][strtolower($name)] ?? 0) + 1;
+		}
+	}
+	return $rows;
+}
+
+/* ID of a tunnel of the same entry imported from a file with this name, else '' */
+function vcm_find_duplicate($filename, $entry_id) {
+	foreach (vcm_tunnels() as $t) {
+		if (($t['entry'] ?? '') === $entry_id && strcasecmp((string)($t['filename'] ?? ''), (string)$filename) === 0) {
+			return (string)$t['id'];
+		}
+	}
+	return '';
+}
+
+/* Enabled internal interfaces with a static IPv4 subnet: key => array(descr, subnet) */
+function vcm_lan_interfaces() {
+	$out = array();
+	foreach ((array)config_get_path('interfaces', array()) as $k => $i) {
+		if (!is_array($i) || !isset($i['enable']) || ($i['gateway'] ?? '') !== '') {
+			continue;
+		}
+		if (preg_match('/^(ovpn|tun_wg|wg)/', (string)($i['if'] ?? ''))) {
+			continue;
+		}
+		$ip = (string)($i['ipaddr'] ?? '');
+		$bits = (int)($i['subnet'] ?? 0);
+		if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || $bits < 1 || $bits > 32) {
+			continue;
+		}
+		$mask = $bits === 32 ? 0xFFFFFFFF : ((0xFFFFFFFF << (32 - $bits)) & 0xFFFFFFFF);
+		$out[$k] = array(
+			'descr' => ($i['descr'] ?? '') !== '' ? $i['descr'] : strtoupper($k),
+			'subnet' => long2ip(ip2long($ip) & $mask) . '/' . $bits,
+		);
+	}
+	return $out;
+}
+
+/*
+ * Preselected key validity: value of the entry, else the known value, else empty.
+ * Returns array(value, source entry|known|'', hint, warning).
+ */
+function vcm_key_validity_default($entry, $known) {
+	$r = array('value' => '', 'source' => '', 'hint' => '', 'warning' => '');
+	$name = $known['names'][0] ?? '';
+	$kd = ($known !== null && array_key_exists('key_validity_days', $known)) ? $known['key_validity_days'] : null;
+	if (($entry['key_validity_days'] ?? '') !== '') {
+		$r['value'] = (string)$entry['key_validity_days'];
+		$r['source'] = 'entry';
+		if ($kd !== null && (int)$r['value'] !== $kd) {
+			$r['hint'] = vcm_t('Known value for %s: %d days.', $name, $kd);
+		}
+	} elseif ($kd !== null) {
+		$r['value'] = (string)$kd;
+		$r['source'] = 'known';
+	}
+	if ($kd !== null && $kd <= 7) {
+		$r['warning'] = vcm_t('%s: keys are valid only briefly (%s). The provider is hardly suitable for permanent use on pfSense.',
+			$name, $kd === 0 ? vcm_t('per connection') : vcm_t('%d days', $kd));
+	}
+	return $r;
+}
+
+/* Preselected VLANs: last choice of the entry, without interfaces that no longer exist */
+function vcm_vlan_default($entry, $lan) {
+	$mode = (($entry['last_vlans_mode'] ?? '') === 'per_tunnel') ? 'per_tunnel' : 'same';
+	$r = array('mode' => $mode, 'vlans' => array(), 'dropped' => array());
+	if ($mode === 'per_tunnel') {
+		return $r;
+	}
+	foreach (array_filter(explode(',', (string)($entry['last_vlans'] ?? ''))) as $v) {
+		if (isset($lan[$v])) {
+			$r['vlans'][] = $v;
+		} else {
+			$r['dropped'][] = $v;
+		}
+	}
+	return $r;
+}
+
+/* All (>= 2) WireGuard files share one private key and address → array(address) */
+function vcm_shared_wg_key($parsed) {
+	if (count($parsed) < 2) {
+		return null;
+	}
+	$k = $parsed[0]['private_key'] ?? '';
+	$a = $parsed[0]['address'] ?? '';
+	foreach ($parsed as $p) {
+		if (($p['private_key'] ?? '') !== $k || ($p['address'] ?? '') !== $a || $k === '') {
+			return null;
+		}
+	}
+	return array('address' => $a);
+}
