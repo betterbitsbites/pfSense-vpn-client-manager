@@ -391,3 +391,159 @@ function vcm_parse_ovpn($text, $aux = array()) {
 	$r['ok'] = !$r['errors'];
 	return $r;
 }
+
+/* ---------- location from the file name ---------- */
+
+/* Words in file names that are never a city */
+function vcm_location_stopwords() {
+	return array('udp', 'tcp', 'wireguard', 'openvpn', 'ovpn', 'conf', 'config', 'server', 'servers', 'free',
+		'secure', 'core', 'vpn', 'p2p', 'stream', 'streaming', 'standard', 'double', 'multihop', 'onion',
+		'obfs', 'obfuscated', 'dedicated', 'static', 'premium', 'basic', 'plus', 'tor', 'node', 'gateway',
+		'client', 'router', 'linux', 'windows', 'android', 'mobile', 'ipv4', 'ipv6', 'port');
+}
+
+/* Metropolitan codes are preferred when a city name maps to several codes */
+function vcm_location_metro_codes() {
+	return array('LON', 'NYC', 'PAR', 'STO', 'TYO', 'MIL', 'WAS', 'CHI', 'ROM', 'MOW', 'YTO', 'YMQ', 'BUE',
+		'RIO', 'SEL', 'BJS', 'OSA', 'JKT', 'BUH', 'DTT', 'SAO');
+}
+
+/* Lower-case city name => code */
+function vcm_location_name_index() {
+	$idx = array();
+	$metro = array_flip(vcm_location_metro_codes());
+	foreach (vcm_location_table() as $code => $city) {
+		$k = strtolower($city);
+		if (!isset($idx[$k]) || (isset($metro[$code]) && !isset($metro[$idx[$k]]))) {
+			$idx[$k] = $code;
+		}
+	}
+	return $idx;
+}
+
+/* Lower-case country name or code => ISO2 */
+function vcm_country_index() {
+	$idx = array('usa' => 'US', 'uk' => 'GB');
+	foreach (vcm_country_names() as $iso => $name) {
+		$iso = ($iso === 'UK') ? 'GB' : $iso;
+		$idx[strtolower($iso)] = $iso;
+		$idx[strtolower($name)] = $iso;
+	}
+	return $idx;
+}
+
+/* Matches 1-3 tokens from $i as a name in $index; returns array(value, tokens used) or null */
+function vcm_tokens_match($tokens, $i, $index) {
+	for ($n = 3; $n >= 1; $n--) {
+		if ($i + $n > count($tokens)) {
+			continue;
+		}
+		$k = implode(' ', array_slice($tokens, $i, $n));
+		if (isset($index[$k])) {
+			return array($index[$k], $n);
+		}
+	}
+	return null;
+}
+
+/*
+ * Location from a file name: array('country' => ISO2|'', 'city_code' => CODE|'',
+ * 'city' => name|'', 'status' => 'full'|'country'|'none').
+ * $pattern: optional regex of the provider; group 1 (or "country") = country,
+ * group 2 (or "city") = city code or city name.
+ */
+function vcm_location_detect($filename, $pattern = '') {
+	$base = strtolower(basename((string)$filename));
+	$base = preg_replace('/(\.(conf|ovpn|wg|txt))+$/', '', $base);
+	$countries = vcm_country_index();
+	$names = vcm_location_name_index();
+	$table = vcm_location_table();
+	$res = array('country' => '', 'city_code' => '', 'city' => '', 'status' => 'none');
+
+	$city_of = function ($word) use ($table, $names) {
+		$word = strtolower(trim(str_replace(array('-', '_', '.'), ' ', $word)));
+		if ($word === '') {
+			return null;
+		}
+		if (isset($table[strtoupper($word)])) {
+			return array(strtoupper($word), $table[strtoupper($word)]);
+		}
+		if (isset($names[$word])) {
+			return array($names[$word], $table[$names[$word]]);
+		}
+		return null;
+	};
+
+	if ($pattern !== '' && @preg_match($pattern, $base, $m)) {
+		$c = strtolower($m['country'] ?? ($m[1] ?? ''));
+		$t = $m['city'] ?? ($m[2] ?? '');
+		$res['country'] = $countries[$c] ?? '';
+		if (($hit = $city_of($t)) !== null) {
+			list($res['city_code'], $res['city']) = $hit;
+		} elseif (preg_match('/^[a-z]{4,}$/i', $t)) {
+			$res['city_code'] = strtoupper(substr($t, 0, 3));
+			$res['city'] = ucfirst(strtolower($t));
+		}
+		if ($res['country'] !== '' || $res['city_code'] !== '') {
+			$res['status'] = ($res['city_code'] !== '') ? 'full' : 'country';
+			return $res;
+		}
+	}
+
+	$tokens = array();
+	foreach (preg_split('/[-_.\s]+/', $base, -1, PREG_SPLIT_NO_EMPTY) as $t) {
+		foreach (preg_split('/(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])/', $t, -1, PREG_SPLIT_NO_EMPTY) as $x) {
+			$tokens[] = $x;
+		}
+	}
+	/* country: first token (sequence) that is a country code or name */
+	$cstart = -1;
+	$cend = 0;
+	for ($i = 0; $i < count($tokens); $i++) {
+		if (ctype_digit($tokens[$i])) {
+			continue;
+		}
+		$hit = vcm_tokens_match($tokens, $i, $countries);
+		if ($hit !== null && (strlen($tokens[$i]) !== 3 || $tokens[$i] === 'usa' || $hit[1] > 1)) {
+			$res['country'] = $hit[0];
+			$cstart = $i;
+			$cend = $i + $hit[1];
+			break;
+		}
+	}
+	/* city: after the country, else before it; code or known name */
+	$ranges = ($cstart >= 0) ? array(array($cend, count($tokens)), array(0, $cstart)) : array(array(0, count($tokens)));
+	foreach ($ranges as $rg) {
+		for ($i = $rg[0]; $i < $rg[1] && $res['city_code'] === ''; $i++) {
+			if (ctype_digit($tokens[$i])) {
+				continue;
+			}
+			for ($n = min(3, $rg[1] - $i); $n >= 1; $n--) {
+				$hit = $city_of(implode(' ', array_slice($tokens, $i, $n)));
+				if ($hit !== null && !in_array($tokens[$i], vcm_location_stopwords(), true)) {
+					list($res['city_code'], $res['city']) = $hit;
+					break;
+				}
+			}
+		}
+		if ($res['city_code'] !== '') {
+			break;
+		}
+	}
+	/* unknown city name after the country: first word with 4+ letters */
+	if ($res['city_code'] === '' && $cstart >= 0) {
+		for ($i = $cend; $i < count($tokens); $i++) {
+			if (preg_match('/^[a-z]{4,}$/', $tokens[$i]) && !in_array($tokens[$i], vcm_location_stopwords(), true)) {
+				$res['city_code'] = strtoupper(substr($tokens[$i], 0, 3));
+				$res['city'] = ucfirst($tokens[$i]);
+				break;
+			}
+		}
+	}
+	if ($res['city_code'] !== '') {
+		$res['status'] = 'full';
+	} elseif ($res['country'] !== '') {
+		$res['status'] = 'country';
+	}
+	return $res;
+}
