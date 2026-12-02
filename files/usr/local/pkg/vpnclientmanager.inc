@@ -12,7 +12,7 @@ require_once('/usr/local/pkg/vpnclientmanager_i18n.inc');
 require_once('/usr/local/pkg/vpnclientmanager_locations.inc');
 require_once('/usr/local/pkg/vpnclientmanager_import.inc');
 
-const VCM_VERSION = '0.1.0';
+const VCM_VERSION = '0.2.0';
 const VCM_CFG = 'installedpackages/vpnclientmanager';
 /* Longest name for gateways and interfaces (to be confirmed on pfSense 2.9) */
 const VCM_NAME_MAX = 31;

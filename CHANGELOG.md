@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.0 – 2026-12-03
+
+Phase 2: import up to the preview (nothing is created yet).
+
+- New tab *Import*: choose an entry, upload several WireGuard and OpenVPN
+  files mixed (plus referenced certificate/key files), review an editable
+  preview; creating the tunnels follows in 0.3.0.
+- Type detection by content; files with Windows line ends, UTF-8 BOM or
+  UTF-16 are read normally; archives, empty and oversized files are rejected
+  with a reason while the rest of the upload continues.
+- WireGuard parser (one peer per file, IPv4 only; IPv6 addresses are dropped
+  with a note) and OpenVPN parser (inline or uploaded CA/cert/key/tls keys,
+  several remotes, unknown directives kept as custom options, directives that
+  make no sense on pfSense dropped with a note).
+- Location from the file name: country codes and names, IATA codes and city
+  names (`de-fra`, `DE_FRA`, `us.nyc`, `nl-amsterdam`, `fra-001`,
+  `Frankfurt-DE`), plus the provider's own pattern.
+- Gateway and interface names by the templates, unique against the gateways
+  and interfaces on the box and within the upload; manual names are kept.
+- Duplicates by file name (update / create additionally / skip), VLANs
+  preselected with the entry's last choice, key validity with warnings for
+  very short lifetimes, note when all WireGuard files share one key.
+- The upload is kept under `/var/db/vcm_import` (mode 0600, removed after
+  24 h or on cancel), not in config.xml; private keys never appear in the page.
+
 ## 0.1.0 – 2026-12-02
 
 Phase 1: package skeleton and data model.

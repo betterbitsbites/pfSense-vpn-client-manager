@@ -6,12 +6,18 @@ imported server it creates the tunnel, interface, gateway (with monitor IP) and
 outbound NAT rules, and it removes them cleanly again.
 German: [README.de.md](README.de.md). Concept: [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Status: version 0.1.0 (phase 1 of 8).** The package installs, adds
+> **Status: version 0.2.0 (phase 2 of 8).** The package installs, adds
 > *VPN > VPN Client Manager* and manages providers, entries (accounts) and
-> settings. Import and creation of tunnels follow in the next phases
+> settings, and imports provider files up to an editable preview. Creating
+> the tunnels follows in the next phase
 > ([roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## What is there in 0.1.0
+## What is there in 0.2.0
+
+- **Import** (tab *Import*): upload several WireGuard and OpenVPN files of an
+  entry at once; the preview shows type, location (from the file name), gateway
+  and interface names by the templates, duplicates, VLANs for the NAT rules,
+  key validity and notes. All values can be edited. Nothing is created yet.
 
 - **Providers** with a short name (e.g. `PRIV` for Privado) and an optional
   file name pattern for the location; **entries** below a provider (e.g.

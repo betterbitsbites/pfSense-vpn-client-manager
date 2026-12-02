@@ -6,12 +6,18 @@ Tunnel, Interface, Gateway (mit Monitor-IP) und Outbound-NAT, inklusive
 sauberem Entfernen. English: [README.md](README.md). Konzept:
 [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Stand: Version 0.1.0 (Phase 1 von 8).** Das Paket lässt sich installieren,
+> **Stand: Version 0.2.0 (Phase 2 von 8).** Das Paket lässt sich installieren,
 > erscheint unter *VPN > VPN Client Manager* und verwaltet Anbieter, Einträge
-> (Accounts) und Einstellungen. Import und Anlegen von Tunneln folgen in den
-> nächsten Phasen ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
+> (Accounts) und Einstellungen und importiert Anbieter-Dateien bis zu einer
+> editierbaren Vorschau. Das Anlegen der Tunnel folgt in der nächsten Phase ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## Was 0.1.0 enthält
+## Was 0.2.0 enthält
+
+- **Import** (Reiter *Import*): mehrere WireGuard- und OpenVPN-Dateien eines
+  Eintrags auf einmal hochladen; die Vorschau zeigt Typ, Standort (aus dem
+  Dateinamen), Gateway- und Interface-Namen nach Vorlage, Dubletten, VLANs für
+  die NAT-Regeln, Schlüssel-Gültigkeit und Hinweise. Alles ist editierbar.
+  Angelegt wird noch nichts.
 
 - **Anbieter** mit Kürzel (z. B. `PRIV` für Privado) und optionalem
   Dateinamen-Muster für den Standort; **Einträge** darunter (z. B.
