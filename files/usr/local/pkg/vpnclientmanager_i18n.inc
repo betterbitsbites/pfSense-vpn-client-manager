@@ -50,9 +50,25 @@ function vcm_dict_de() {
 	}
 	$d = array(
 		'%d tunnels' => '%d Tunnel',
+		'%s must contain {LOC}.' => '%s muss {LOC} enthalten.',
+		'%s: only letters, digits, underscore and the placeholders {T}, {LOC}, {SHORT} are allowed.' => '%s: Erlaubt sind nur Buchstaben, Ziffern, Unterstrich und die Platzhalter {T}, {LOC}, {SHORT}.',
+		'Daily' => 'Täglich',
+		'File name' => 'Dateiname',
+		'Gateway name template' => 'Vorlage Gateway-Name',
+		'Interface name template' => 'Vorlage Interface-Name',
+		'Invalid location code table.' => 'Ungültige Standort-Kürzeltabelle.',
+		'Monthly' => 'Monatlich',
+		'Name prefix: only letters, digits and underscore, starting with a letter.' => 'Namenspräfix: nur Buchstaben, Ziffern und Unterstrich, beginnend mit einem Buchstaben.',
+		'Off' => 'Aus',
 		'Overview' => 'Übersicht',
+		'Prefix + number' => 'Präfix + Nummer',
+		'Provider values URL must start with http:// or https://.' => 'Die URL für Anbieterwerte muss mit http:// oder https:// beginnen.',
 		'Providers' => 'Anbieter',
+		'Server / endpoint' => 'Server / Endpoint',
 		'Settings' => 'Einstellungen',
+		'Unknown naming method.' => 'Unbekannte Namensmethode.',
+		'Unknown update interval.' => 'Unbekanntes Update-Intervall.',
+		'Weekly' => 'Wöchentlich',
 	);
 	return $d;
 }
