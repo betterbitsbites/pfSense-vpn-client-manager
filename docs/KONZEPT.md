@@ -41,10 +41,25 @@ Das Tool kennt zwei Ebenen: den Anbieter (z. B. „Privado“) und darunter beli
 
 | Ebene | Hält |
 | --- | --- |
-| Anbieter | Namensmuster für die Standort-Erkennung (optional), bekannte Schlüssel-Gültigkeit und Hinweise |
+| Anbieter | Kürzel für Interface-Namen (z. B. `PRIV`), Namensmuster für die Standort-Erkennung (optional), bekannte Schlüssel-Gültigkeit und Hinweise |
 | Eintrag | OpenVPN-Zugangsdaten, gemeinsamer WireGuard-Schlüssel (falls vorhanden), Gültigkeit bzw. Ablaufdatum, Warnzeit, zuletzt gewählte VLANs |
 
 In der Übersicht ist jeder Eintrag eine eigene Gruppe.
+
+## Namensschema
+
+Gateway- und Interface-Namen folgen einem festen Schema. Es ist in den Einstellungen als Vorlage hinterlegt und vorbelegt mit:
+
+| Objekt | Vorlage | Beispiel |
+| --- | --- | --- |
+| Gateway | `GW_{T}VPN{LOC}_{SHORT}` | `GW_WVPNFRA_PRIV`, `GW_OVPNAMS_PRIV` |
+| Interface | `I_{T}VPN{LOC}_{SHORT}` | `I_WVPNFRA_PRIV` |
+
+- `{T}`: `W` für WireGuard, `O` für OpenVPN.
+- `{LOC}`: Standort-Kürzel aus der Erkennung (z. B. `FRA`); ist nur das Land bekannt, der Ländercode (z. B. `DE`).
+- `{SHORT}`: Kürzel des Anbieters (z. B. `PRIV` für Privado). Es wird beim Anbieter gespeichert und aus den bekannten Anbieterwerten vorbelegt.
+- Ist ein Name schon vergeben (z. B. zwei Server desselben Anbieters in Frankfurt → `GW_WVPNFRA_PRIV`), hängt das Tool eine Nummer an (`GW_WVPNFRA_PRIV2`). Der Name bleibt in der Vorschau editierbar.
+- Konvention außerhalb des Pakets: WAN-Gateways heißen `GW_WAN<Art>` (z. B. `GW_WANDVB`, `GW_WAN5G`), Interfaces allgemein `I_<Name>`. Das Paket legt keine WAN-Gateways an.
 
 ## Import-Ablauf
 
@@ -59,7 +74,7 @@ Der Import läuft immer über eine Vorschau; angelegt wird erst nach Bestätigun
    - Kürzel werden über eine erweiterbare Tabelle übersetzt (FRA → Frankfurt), vorbefüllt mit Flughafen-Codes.
    - Land erkannt, Stadt nicht → Standort „unbekannt“.
    - Weder Land noch Stadt → Server markiert, wird nur auf ausdrückliche Bestätigung importiert.
-5. **Namen vergeben** – vorab gewählte Namensmethode (Dateiname, Server/Endpoint, Präfix + Nummer, optional Typkürzel WG/OVPN). Namen werden auf Buchstaben, Ziffern und Unterstrich bereinigt und sind in der Vorschau editierbar.
+5. **Namen vergeben** – Gateway- und Interface-Namen nach dem Namensschema (siehe „Namensschema“); die Tunnel-Beschreibung nach der vorab gewählten Namensmethode (Dateiname, Server/Endpoint, Präfix + Nummer, optional Typkürzel WG/OVPN). Namen werden auf Buchstaben, Ziffern und Unterstrich bereinigt und sind in der Vorschau editierbar.
 6. **Dubletten prüfen** – über den Dateinamen. Pro Dublette: bestehenden Tunnel aktualisieren, zusätzlich neu anlegen oder überspringen.
 7. **VLANs wählen** für die NAT-Regeln.
    - Schalter: „für alle gleich“ oder „pro Tunnel einzeln“.
@@ -168,7 +183,7 @@ Der Leak-Check prüft pro VLAN, ob Verkehr bei ausgefallenem Tunnel ungeschützt
 - **Gemeinsamer WireGuard-Schlüssel:** Haben beim Import alle Dateien eines Eintrags denselben privaten Schlüssel und dieselbe Tunnel-Adresse (z. B. Mullvad), speichert das Tool ihn beim Eintrag. Ein neuer Schlüssel wird einmal eingetragen und nach Bestätigung in alle WireGuard-Tunnel des Eintrags geschrieben. Bei unterschiedlichen Schlüsseln läuft die Erneuerung über den erneuten Import.
 - **Schlüsselalter:** Das Tool merkt sich Import- bzw. Änderungsdatum und zeigt das Alter in der Übersicht.
 - **Warnung:** pro Eintrag einstellbar, standardmäßig aus. Entweder „warnen nach X Tagen“ oder „läuft ab am …“ (z. B. Proton, das ein Ablaufdatum nennt).
-- **Bekannte Anbieterwerte:** eingebaute Liste mit Schlüssel-Laufzeiten und Hinweisen, optional per URL aktualisierbar (wie der Monitoring-Pool).
+- **Bekannte Anbieterwerte:** eingebaute Liste (`vpnclientmanager_providers.json`) mit Kürzel, Endpoint-Domains, Schlüssel-Laufzeiten und Hinweisen für die bekanntesten Anbieter, optional per URL aktualisierbar (wie der Monitoring-Pool). Jeder Wert nennt seine Quelle und ob sie offiziell oder nur aus Community-Berichten stammt; die Vorschau zeigt das an.
 
 ## Technische Hinweise & offene Punkte
 
@@ -188,7 +203,8 @@ Geklärte Fragen (2026-12-02):
     "providers": [
       {"id": "surfshark", "names": ["Surfshark"], "endpoint_domains": ["surfshark.com"],
        "key_validity_days": 7, "expiry_date_in_config": false,
-       "note": "Keys expire after about 7 days."}
+       "short": "SURF", "note": "Keys expire after about 7 days.",
+       "confidence": "community", "sources": ["https://…"]}
     ]
   }
   ```
