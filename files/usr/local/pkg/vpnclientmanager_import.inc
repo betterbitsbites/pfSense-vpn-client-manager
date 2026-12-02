@@ -746,3 +746,249 @@ function vcm_shared_wg_key($parsed) {
 	}
 	return array('address' => $a);
 }
+
+/* ---------- import batch (stored outside config.xml, holds private keys) ---------- */
+
+const VCM_IMPORT_DIR = '/var/db/vcm_import';
+const VCM_IMPORT_MAX_FILES = 200;
+const VCM_IMPORT_MAX_SIZE = 1048576;
+const VCM_IMPORT_TTL = 86400;
+
+/* Recomputes names of rows without manual names and makes all names unique */
+function vcm_batch_derive($b) {
+	$entry = vcm_entry($b['entry']);
+	$prov = $entry ? vcm_provider($entry['provider']) : null;
+	$set = vcm_settings();
+	foreach ($b['rows'] as $i => $r) {
+		$n = vcm_row_names($r, $b['files'][$r['file']], $entry ?? array(), $prov ?? array(), $set);
+		if (($r['descr'] ?? '') === '' || empty($r['descr_manual'])) {
+			$b['rows'][$i]['descr'] = $n['descr'];
+		}
+		if (empty($r['manual_names'])) {
+			$b['rows'][$i]['gw_name'] = $n['gw_name'];
+			$b['rows'][$i]['if_name'] = $n['if_name'];
+		}
+	}
+	$b['rows'] = vcm_rows_make_unique($b['rows'], vcm_taken_names());
+	return $b;
+}
+
+/*
+ * Parses uploaded files into a new batch (not saved yet).
+ * $uploads: list of array('name' => original file name, 'content' => raw content).
+ */
+function vcm_batch_create($entry_id, $uploads) {
+	$entry = vcm_entry($entry_id);
+	$prov = $entry ? vcm_provider($entry['provider']) : null;
+	$b = array('id' => bin2hex(random_bytes(8)), 'created' => time(), 'entry' => $entry_id,
+		'files' => array(), 'rows' => array(), 'options' => array());
+	$texts = array();
+	$aux = array();
+	$seen = array();
+	foreach (array_values($uploads) as $i => $u) {
+		$name = basename(str_replace('\\', '/', (string)($u['name'] ?? '')));
+		$raw = (string)($u['content'] ?? '');
+		$f = array('name' => $name, 'size' => strlen($raw), 'status' => 'rejected', 'reason' => '', 'type' => '', 'parsed' => null);
+		$text = null;
+		if ($i >= VCM_IMPORT_MAX_FILES) {
+			$f['reason'] = vcm_t('More than %d files in one upload.', VCM_IMPORT_MAX_FILES);
+		} elseif (isset($seen[strtolower($name)])) {
+			$f['reason'] = vcm_t('Uploaded twice.');
+		} elseif ($raw === '') {
+			$f['reason'] = vcm_t('The file is empty.');
+		} elseif (strlen($raw) > VCM_IMPORT_MAX_SIZE) {
+			$f['reason'] = vcm_t('The file is larger than 1 MiB.');
+		} elseif (($text = vcm_normalize_text($raw)) === null) {
+			$f['reason'] = vcm_t('Not a text file (e.g. a ZIP archive). Unpack archives before uploading.');
+		} else {
+			$seen[strtolower($name)] = true;
+			$f['type'] = (string)vcm_detect_type($text);
+			if ($f['type'] === '') {
+				if (preg_match('/\.(crt|pem|key|txt)$/i', $name)) {
+					$f['status'] = 'aux';
+					$aux[$name] = $text;
+				} else {
+					$f['reason'] = vcm_t('Not a WireGuard or OpenVPN client configuration.');
+				}
+			} else {
+				$texts[$i] = $text;
+			}
+		}
+		$b['files'][$i] = $f;
+	}
+	$n = 0;
+	$wg_parsed = array();
+	foreach ($texts as $i => $text) {
+		$f = &$b['files'][$i];
+		$p = ($f['type'] === 'wg') ? vcm_parse_wg($text) : vcm_parse_ovpn($text, $aux);
+		if (!$p['ok']) {
+			$f['reason'] = implode(' ', $p['errors']);
+			unset($f);
+			continue;
+		}
+		$f['status'] = 'ok';
+		$f['parsed'] = $p;
+		if ($f['type'] === 'wg') {
+			$wg_parsed[] = $p;
+		}
+		$loc = vcm_location_detect($f['name'], (string)($prov['pattern'] ?? ''));
+		$dup = vcm_find_duplicate($f['name'], $entry_id);
+		$warn = $p['warnings'];
+		if ($loc['status'] === 'none') {
+			$warn[] = vcm_t('Location not detected – import only after confirmation.');
+		}
+		$b['rows'][] = array('file' => $i, 'n' => ++$n, 'include' => ($loc['status'] !== 'none'),
+			'country' => $loc['country'], 'city_code' => $loc['city_code'], 'city' => $loc['city'],
+			'loc_status' => $loc['status'], 'descr' => '', 'gw_name' => '', 'if_name' => '',
+			'manual_names' => false, 'dup_tunnel' => $dup, 'dup_action' => 'update', 'vlans' => array(),
+			'warnings' => $warn, 'errors' => array());
+		unset($f);
+	}
+	$lan = vcm_lan_interfaces();
+	$vd = vcm_vlan_default($entry ?? array(), $lan);
+	$kv = vcm_key_validity_default($entry ?? array(), $prov ? vcm_provider_value_find($prov['name']) : null);
+	$b['options'] = array('vlan_mode' => $vd['mode'], 'vlans' => $vd['vlans'], 'vlans_dropped' => $vd['dropped'],
+		'key_validity_days' => $kv['value'], 'key_hint' => $kv['hint'], 'key_warning' => $kv['warning'],
+		'shared_wg' => vcm_shared_wg_key($wg_parsed));
+	return vcm_batch_derive($b);
+}
+
+function vcm_batch_path($id) {
+	return VCM_IMPORT_DIR . "/{$id}.json";
+}
+
+function vcm_batch_save($b) {
+	if (!is_dir(VCM_IMPORT_DIR)) {
+		@mkdir(VCM_IMPORT_DIR, 0700, true);
+	}
+	@chmod(VCM_IMPORT_DIR, 0700);
+	$path = vcm_batch_path($b['id']);
+	$tmp = $path . '.tmp';
+	$old = umask(0077);
+	file_put_contents($tmp, json_encode($b));
+	umask($old);
+	chmod($tmp, 0600);
+	rename($tmp, $path);
+}
+
+function vcm_batch_load($id) {
+	if (!is_string($id) || !preg_match('/^[0-9a-f]{16}$/', $id)) {
+		return null;
+	}
+	$path = vcm_batch_path($id);
+	if (!is_file($path)) {
+		return null;
+	}
+	$b = json_decode((string)file_get_contents($path), true);
+	if (!is_array($b) || ($b['created'] ?? 0) < time() - VCM_IMPORT_TTL) {
+		@unlink($path);
+		return null;
+	}
+	return $b;
+}
+
+function vcm_batch_delete($id) {
+	if (is_string($id) && preg_match('/^[0-9a-f]{16}$/', $id)) {
+		@unlink(vcm_batch_path($id));
+	}
+}
+
+/* Deletes expired batches; returns how many */
+function vcm_batch_cleanup() {
+	$n = 0;
+	foreach (glob(VCM_IMPORT_DIR . '/*.json') ?: array() as $f) {
+		$b = json_decode((string)@file_get_contents($f), true);
+		if (!is_array($b) || ($b['created'] ?? 0) < time() - VCM_IMPORT_TTL) {
+			@unlink($f);
+			$n++;
+		}
+	}
+	return $n;
+}
+
+/* Takes over the inputs of the preview form */
+function vcm_batch_apply_post($b, $post) {
+	$lan = vcm_lan_interfaces();
+	$s = function ($k, $i) use ($post) {
+		$v = $post[$k][$i] ?? '';
+		return is_string($v) ? trim($v) : '';
+	};
+	$vl = function ($list) use ($lan) {
+		$out = array();
+		foreach ((array)$list as $v) {
+			if (is_string($v) && isset($lan[$v]) && !in_array($v, $out, true)) {
+				$out[] = $v;
+			}
+		}
+		return $out;
+	};
+	foreach ($b['rows'] as $i => $r) {
+		$r['include'] = !empty($post['include'][$i]);
+		$c = strtoupper($s('country', $i));
+		$r['country'] = preg_match('/^[A-Z]{2}$/', $c) ? $c : '';
+		$cc = strtoupper($s('city_code', $i));
+		$cc = preg_match('/^[A-Z0-9]{2,8}$/', $cc) ? $cc : '';
+		if ($cc !== $r['city_code']) {
+			$r['city'] = ($cc !== '') ? (string)vcm_location_city($cc) : '';
+		}
+		$r['city_code'] = $cc;
+		$r['loc_status'] = ($cc !== '') ? 'full' : (($r['country'] !== '') ? 'country' : 'none');
+		$d = $s('descr', $i);
+		if ($d !== '' && $d !== $r['descr']) {
+			$r['descr'] = vcm_sanitize_name($d, 60);
+			$r['descr_manual'] = true;
+		} elseif ($d === '') {
+			$r['descr_manual'] = false;
+		}
+		$gw = $s('gw_name', $i);
+		$if = $s('if_name', $i);
+		if ($gw === '' && $if === '') {
+			$r['manual_names'] = false;
+		} elseif ($gw !== $r['gw_name'] || $if !== $r['if_name'] || !empty($r['manual_names'])) {
+			$r['gw_name'] = vcm_sanitize_name($gw !== '' ? $gw : $r['gw_name']);
+			$r['if_name'] = vcm_sanitize_name($if !== '' ? $if : $r['if_name']);
+			$r['manual_names'] = true;
+		}
+		$da = $s('dup_action', $i);
+		$r['dup_action'] = in_array($da, array('update', 'new', 'skip'), true) ? $da : 'update';
+		$r['vlans'] = $vl($post['row_vlans'][$i] ?? array());
+		$b['rows'][$i] = $r;
+	}
+	$b['options']['vlan_mode'] = (($post['vlan_mode'] ?? '') === 'per_tunnel') ? 'per_tunnel' : 'same';
+	$b['options']['vlans'] = $vl($post['vlans'] ?? array());
+	$kv = $post['key_validity_days'] ?? '';
+	$b['options']['key_validity_days'] = is_string($kv) ? trim($kv) : '';
+	return vcm_batch_derive($b);
+}
+
+/* Errors that prevent creating the tunnels of a batch */
+function vcm_batch_errors($b) {
+	$e = array();
+	if (vcm_entry($b['entry']) === null) {
+		$e[] = vcm_t('The entry of this import no longer exists.');
+	}
+	$any = false;
+	foreach ($b['rows'] as $r) {
+		if (empty($r['include']) || ($r['dup_action'] ?? '') === 'skip') {
+			continue;
+		}
+		$any = true;
+		foreach ($r['errors'] as $x) {
+			$e[] = $x;
+		}
+		if ($b['options']['vlan_mode'] === 'per_tunnel' && !$r['vlans']) {
+			$e[] = vcm_t('No VLAN selected for %s.', $r['gw_name']);
+		}
+	}
+	if (!$any) {
+		$e[] = vcm_t('No server selected.');
+	}
+	if ($b['options']['vlan_mode'] === 'same' && !$b['options']['vlans']) {
+		$e[] = vcm_t('No VLAN selected.');
+	}
+	$kv = (string)$b['options']['key_validity_days'];
+	if ($kv !== '' && !ctype_digit($kv)) {
+		$e[] = vcm_t('Key validity must be empty or a whole number of days (0 or more).');
+	}
+	return $e;
+}
