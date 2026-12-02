@@ -49,6 +49,25 @@ function vcm_next_id($kind) {
 	return $kind . $n;
 }
 
+/*
+ * Multi-line texts are stored base64-encoded with the prefix "b64:", because
+ * pfSense's XML parser drops line breaks when it re-reads config.xml.
+ * Values without the prefix are read as they are.
+ */
+function vcm_text_encode($s) {
+	$s = (string)$s;
+	return (strpbrk($s, "\r\n\t") === false && strpos($s, 'b64:') !== 0) ? $s : 'b64:' . base64_encode($s);
+}
+
+function vcm_text_decode($s) {
+	$s = (string)$s;
+	if (strpos($s, 'b64:') === 0) {
+		$d = base64_decode(substr($s, 4), true);
+		return ($d === false) ? '' : $d;
+	}
+	return $s;
+}
+
 /* ---------- names and markers ---------- */
 
 /* Name with only [A-Za-z0-9_], starting with a letter, at most $max characters */
@@ -128,7 +147,7 @@ function vcm_settings() {
 	if (is_array($s)) {
 		foreach ($out as $k => $v) {
 			if (isset($s[$k]) && !is_array($s[$k])) {
-				$out[$k] = (string)$s[$k];
+				$out[$k] = ($k === 'location_codes') ? vcm_text_decode($s[$k]) : (string)$s[$k];
 			}
 		}
 	}
@@ -198,6 +217,7 @@ function vcm_settings_save($s) {
 	foreach (vcm_settings_defaults() as $k => $v) {
 		$out[$k] = isset($s[$k]) ? trim((string)$s[$k]) : $v;
 	}
+	$out['location_codes'] = vcm_text_encode($out['location_codes']);
 	config_set_path(VCM_CFG . '/settings', $out);
 	write_config('VPN Client Manager: settings saved');
 }
@@ -296,7 +316,20 @@ function vcm_provider_value_find($name, $endpoint_host = '') {
 /* ---------- providers ---------- */
 
 function vcm_providers() {
-	return vcm_list_get('providers');
+	$out = array();
+	foreach (vcm_list_get('providers') as $p) {
+		$p['notes'] = vcm_text_decode($p['notes'] ?? '');
+		$out[] = $p;
+	}
+	return $out;
+}
+
+/* Writes the provider list (notes encoded) */
+function vcm_providers_store($rows) {
+	foreach ($rows as $i => $p) {
+		$rows[$i]['notes'] = vcm_text_encode($p['notes'] ?? '');
+	}
+	vcm_list_set('providers', $rows);
 }
 
 function vcm_provider($id) {
@@ -361,7 +394,7 @@ function vcm_provider_save($p) {
 		$row['id'] = $id = vcm_next_id('p');
 		$rows[] = $row;
 	}
-	vcm_list_set('providers', $rows);
+	vcm_providers_store($rows);
 	write_config("VPN Client Manager: provider {$row['name']} saved");
 	return $id;
 }
@@ -375,7 +408,7 @@ function vcm_provider_delete($id) {
 	if ($n > 0) {
 		return array(vcm_t('Provider %s still has %d entries.', $p['name'], $n));
 	}
-	vcm_list_set('providers', array_filter(vcm_providers(), function ($o) use ($id) {
+	vcm_providers_store(array_filter(vcm_providers(), function ($o) use ($id) {
 		return ($o['id'] ?? '') !== $id;
 	}));
 	write_config("VPN Client Manager: provider {$p['name']} deleted");

@@ -40,6 +40,7 @@ if (isset($_POST['save_provider'])) {
 	if (!$input_errors) {
 		vcm_provider_save($p);
 		$message = vcm_t('Provider %s saved.', $p['name']);
+		$act = '';
 	} else {
 		$act = 'provider';
 		$form_data = $p;
@@ -57,6 +58,7 @@ if (isset($_POST['save_provider'])) {
 	if (!$input_errors) {
 		vcm_entry_save($e);
 		$message = vcm_t('Entry %s saved.', vcm_entry_name($e));
+		$act = '';
 	} else {
 		$act = 'entry';
 		$form_data = $e;

@@ -57,3 +57,9 @@ check(strpos($o, 'WRITE_CONFIG:') !== false, 'delete unused entry');
 // german
 $o = render_page('vpn_vcm_settings.php', array(), array(), null, array('VCM_LANG' => 'de_DE'));
 check(strpos($o, '[Einstellungen]') !== false && !preg_match($bad, $o), 'german settings page');
+
+// after_save_shows_list (the real Form posts to the current URL, incl. ?act=...)
+$o = render_page('vpn_vcm_providers.php', array('save_provider' => 'Save', 'name' => 'Mullvad', 'short' => ''), array('act' => 'provider'), $cfg);
+check(strpos($o, 'WRITE_CONFIG:') !== false && strpos($o, 'Providers and entries') !== false && strpos($o, 'New provider') === false, 'list shown after saving a provider');
+$o = render_page('vpn_vcm_providers.php', array('save_entry' => 'Save', 'provider' => 'p1', 'suffix' => 'Two', 'warn_mode' => 'off'), array('act' => 'entry', 'provider' => 'p1'), $cfg);
+check(strpos($o, 'WRITE_CONFIG:') !== false && strpos($o, 'Providers and entries') !== false && strpos($o, 'New entry') === false, 'list shown after saving an entry');
