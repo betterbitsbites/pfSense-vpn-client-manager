@@ -87,3 +87,83 @@ function get_configured_interface_with_descr($only_opt = false) {
 function is_ipaddr($a) { return filter_var($a, FILTER_VALIDATE_IP) !== false; }
 function is_ipaddrv4($a) { return filter_var($a, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false; }
 function is_URL($u) { return filter_var($u, FILTER_VALIDATE_URL) !== false; }
+
+/* Minimal pfSense form classes: print name, label and value as HTML */
+class Form_Element {
+	public $name; public $label; public $value; public $help = '';
+	function setHelp($h, ...$a) { $this->help = $h; return $this; }
+	function addClass(...$c) { return $this; }
+	function setAttribute($a, $v = null) { return $this; }
+	function setWidth($w) { return $this; }
+	function setPlaceholder($p) { return $this; }
+	function setIsFormControl($b) { return $this; }
+	function setReadonly() { return $this; }
+	function setCols($c) { return $this; }
+	function setRows($r) { return $this; }
+	function toggles($t = null, $s = null) { return $this; }
+	protected function h($s) { return htmlspecialchars((string)$s); }
+}
+class Form_Input extends Form_Element {
+	public $type;
+	function __construct($name, $label, $type = 'text', $value = null, $attr = array()) {
+		$this->name = $name; $this->label = $label; $this->type = $type; $this->value = $value;
+	}
+	function __toString() {
+		return '<label>' . $this->h($this->label) . '</label><input type="' . $this->type . '" name="' . $this->h($this->name) . '" value="' . $this->h($this->value) . '"><small>' . $this->h($this->help) . "</small>\n";
+	}
+}
+class Form_Select extends Form_Element {
+	public $options;
+	function __construct($name, $label, $value, $options, $multi = false) {
+		$this->name = $name; $this->label = $label; $this->value = $value; $this->options = $options;
+	}
+	function __toString() {
+		$o = '<label>' . $this->h($this->label) . '</label><select name="' . $this->h($this->name) . '">';
+		foreach ($this->options as $k => $v) {
+			$o .= '<option value="' . $this->h($k) . '"' . ((string)$k === (string)$this->value ? ' selected' : '') . '>' . $this->h($v) . '</option>';
+		}
+		return $o . "</select>\n";
+	}
+}
+class Form_Checkbox extends Form_Element {
+	function __construct($name, $label, $description, $checked, $value = 'yes') {
+		$this->name = $name; $this->label = $label; $this->value = $checked;
+	}
+	function __toString() {
+		return '<label>' . $this->h($this->label) . '</label><input type="checkbox" name="' . $this->h($this->name) . '"' . ($this->value ? ' checked' : '') . ">\n";
+	}
+}
+class Form_Textarea extends Form_Element {
+	function __construct($name, $label, $value) {
+		$this->name = $name; $this->label = $label; $this->value = $value;
+	}
+	function __toString() {
+		return '<label>' . $this->h($this->label) . '</label><textarea name="' . $this->h($this->name) . '">' . $this->h($this->value) . "</textarea>\n";
+	}
+}
+class Form_StaticText extends Form_Element {
+	function __construct($label, $text) { $this->label = $label; $this->value = $text; }
+	function __toString() { return '<label>' . $this->h($this->label) . '</label><div>' . $this->value . "</div>\n"; }
+}
+class Form_Button extends Form_Element {
+	function __construct($name, $title, $link = null, $icon = null) { $this->name = $name; $this->value = $title; }
+	function __toString() { return '<button name="' . $this->h($this->name) . '" value="' . $this->h($this->value) . '">' . $this->h($this->value) . "</button>\n"; }
+}
+class Form_Section {
+	public $title; public $items = array();
+	function __construct($title, $id = '', $collapsible = 0) { $this->title = $title; }
+	function addInput($i) { $this->items[] = $i; return $i; }
+	function add($i) { $this->items[] = $i; return $i; }
+	function __toString() { return '<fieldset><legend>' . htmlspecialchars($this->title) . "</legend>\n" . implode('', array_map('strval', $this->items)) . "</fieldset>\n"; }
+}
+class Form {
+	public $sections = array(); public $globals = array(); public $submit;
+	function __construct($submit = null) {
+		$this->submit = ($submit === null) ? new Form_Button('save', 'Save') : $submit;
+	}
+	function add($s) { $this->sections[] = $s; return $s; }
+	function addGlobal($i) { $this->globals[] = $i; return $i; }
+	function __toString() {
+		return "<form method=\"post\">\n" . implode('', array_map('strval', $this->globals)) . implode('', array_map('strval', $this->sections)) . ($this->submit ? (string)$this->submit : '') . "</form>\n";
+	}
+}
