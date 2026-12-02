@@ -22,7 +22,7 @@ for f in glob.glob(ROOT + '/usr/local/pkg/*.inc') + glob.glob(ROOT + '/usr/local
     keys += [unq(m.group(1), "'") for m in re.finditer(r"\bvcm_t\(\s*'((?:[^'\\]|\\.)*)'", src)]
     keys += [unq(m.group(1), '"') for m in re.finditer(r'\bvcm_t\(\s*"((?:[^"\\]|\\.)*)"', src)]
 
-ph = lambda s: sorted(re.findall(r'%[sd%]', s))
+ph = lambda s: sorted(re.sub(r'\d+\$', '', x) for x in re.findall(r'%(?:\d+\$)?[sd%]', s))
 bad = 0
 for k in sorted(set(keys)):
     if k not in de:

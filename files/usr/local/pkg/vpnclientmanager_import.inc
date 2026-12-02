@@ -212,3 +212,182 @@ function vcm_parse_wg($text) {
 	$r['ok'] = !$r['errors'];
 	return $r;
 }
+
+/* ---------- OpenVPN ---------- */
+
+/* Normalises proto values (udp4, tcp-client, ...) to udp/tcp; '' if unknown */
+function vcm_ovpn_proto($p) {
+	$p = strtolower((string)$p);
+	if (preg_match('/^udp[46]?$/', $p)) {
+		return 'udp';
+	}
+	if (preg_match('/^tcp[46]?(-client)?$/', $p)) {
+		return 'tcp';
+	}
+	return '';
+}
+
+/*
+ * Parses an OpenVPN client configuration. $aux = array(file name => content)
+ * of helper files uploaded in the same batch (for "ca ca.crt" etc.).
+ */
+function vcm_parse_ovpn($text, $aux = array()) {
+	$r = array('ok' => false, 'errors' => array(), 'warnings' => array(),
+		'remotes' => array(), 'proto' => 'udp', 'dev_type' => 'tun',
+		'ca' => '', 'cert' => '', 'key' => '',
+		'tls' => array('mode' => '', 'key' => '', 'direction' => ''),
+		'auth_user_pass' => false, 'cipher' => '', 'data_ciphers' => array(), 'auth' => '',
+		'compress' => '', 'tun_mtu' => '', 'remote_cert_tls' => '', 'custom' => array());
+	/* fields of the GUI (taken over) / implicit in a pfSense client (dropped) /
+	   useless or harmful on pfSense (dropped with a warning) */
+	$silent = array('client', 'pull', 'tls-client', 'nobind', 'persist-key', 'persist-tun', 'resolv-retry');
+	$ignored = array('verb', 'mute', 'script-security', 'up', 'down', 'block-outside-dns', 'route-method',
+		'route-delay', 'setenv', 'redirect-gateway', 'dhcp-option', 'register-dns');
+	$blocks = array();
+	$lines = array();
+	$in = null;
+	$buf = '';
+	foreach (explode("\n", (string)$text) as $line) {
+		$t = trim($line);
+		if ($in !== null) {
+			if (strtolower($t) === "</{$in}>") {
+				$blocks[$in] = trim($buf) . "\n";
+				$in = null;
+			} else {
+				$buf .= $t . "\n";
+			}
+			continue;
+		}
+		if ($t === '' || $t[0] === '#' || $t[0] === ';') {
+			continue;
+		}
+		if (preg_match('/^<([a-z0-9-]+)>$/i', $t, $m)) {
+			$in = strtolower($m[1]);
+			$buf = '';
+			continue;
+		}
+		$lines[] = $t;
+	}
+	$port = '1194';
+	$remotes = array();
+	foreach ($lines as $t) {
+		$a = preg_split('/\s+/', $t);
+		$d = strtolower($a[0]);
+		$arg = $a[1] ?? '';
+		switch ($d) {
+		case 'dev':
+			$r['dev_type'] = (stripos($arg, 'tap') === 0) ? 'tap' : 'tun';
+			break;
+		case 'proto':
+			$r['proto'] = vcm_ovpn_proto($arg) ?: 'udp';
+			break;
+		case 'port':
+			$port = $arg;
+			break;
+		case 'remote':
+			$remotes[] = $a;
+			break;
+		case 'ca':
+		case 'cert':
+		case 'key':
+		case 'tls-auth':
+		case 'tls-crypt':
+		case 'tls-crypt-v2':
+			if ($arg !== '' && strtolower($arg) !== '[inline]') {
+				if (!array_key_exists(basename($arg), $aux)) {
+					$r['errors'][] = vcm_t('File %s referenced by %s was not uploaded.', basename($arg), $d);
+				} else {
+					$blocks[$d] = trim((string)$aux[basename($arg)]) . "\n";
+				}
+			}
+			if ($d === 'tls-auth' && isset($a[2])) {
+				$r['tls']['direction'] = $a[2];
+			}
+			break;
+		case 'key-direction':
+			$r['tls']['direction'] = $arg;
+			break;
+		case 'auth-user-pass':
+			$r['auth_user_pass'] = true;
+			if ($arg !== '') {
+				$r['warnings'][] = vcm_t('The credentials file of auth-user-pass is not used; the user name and password of the entry are used instead.');
+			}
+			break;
+		case 'cipher':
+			$r['cipher'] = $arg;
+			break;
+		case 'data-ciphers':
+		case 'ncp-ciphers':
+			$r['data_ciphers'] = array_values(array_filter(explode(':', $arg)));
+			break;
+		case 'auth':
+			$r['auth'] = $arg;
+			break;
+		case 'comp-lzo':
+			$r['compress'] = 'lzo' . ($arg !== '' ? " $arg" : '');
+			break;
+		case 'compress':
+			$r['compress'] = ($arg === '') ? 'compress' : $arg;
+			break;
+		case 'tun-mtu':
+			$r['tun_mtu'] = $arg;
+			break;
+		case 'remote-cert-tls':
+			$r['remote_cert_tls'] = $arg;
+			break;
+		case 'data-ciphers-fallback':
+			if ($r['cipher'] === '') {
+				$r['cipher'] = $arg;
+			}
+			break;
+		default:
+			if (in_array($d, $silent, true)) {
+				break;
+			}
+			if (in_array($d, $ignored, true)) {
+				$w = vcm_t('Directive %s is ignored on pfSense.', $d);
+				if ($d === 'redirect-gateway') {
+					$w .= ' ' . vcm_t('Routing through the tunnel is set by your policy rules.');
+				}
+				$r['warnings'][] = $w;
+				break;
+			}
+			$r['custom'][] = $t;
+		}
+	}
+	if ($r['dev_type'] === 'tap') {
+		$r['errors'][] = vcm_t('TAP devices (dev tap) are not supported.');
+	}
+	foreach ($remotes as $a) {
+		$host = $a[1] ?? '';
+		$rp = (isset($a[2]) && ctype_digit($a[2])) ? $a[2] : $port;
+		$proto = isset($a[3]) ? (vcm_ovpn_proto($a[3]) ?: $r['proto']) : $r['proto'];
+		if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+			$r['warnings'][] = vcm_t('Remote %s is an IPv6 address and is skipped (IPv4 only in this version).', $host);
+			continue;
+		}
+		$r['remotes'][] = array('host' => $host, 'port' => $rp, 'proto' => $proto);
+	}
+	if (!$r['remotes']) {
+		$r['errors'][] = $remotes ? vcm_t('No usable IPv4 remote left.') : vcm_t('No remote server (remote) found.');
+	}
+	foreach (array('ca' => 'ca', 'cert' => 'cert', 'key' => 'key') as $b => $f) {
+		if (isset($blocks[$b])) {
+			$r[$f] = $blocks[$b];
+		}
+	}
+	foreach (array('tls-auth' => 'auth', 'tls-crypt' => 'crypt', 'tls-crypt-v2' => 'crypt-v2') as $b => $mode) {
+		if (isset($blocks[$b])) {
+			$r['tls']['mode'] = $mode;
+			$r['tls']['key'] = $blocks[$b];
+		}
+	}
+	if (strpos($r['ca'], '-----BEGIN CERTIFICATE-----') === false) {
+		$r['errors'][] = vcm_t('No CA certificate found (inline <ca> or uploaded file).');
+	}
+	if (($r['cert'] === '') !== ($r['key'] === '')) {
+		$r['errors'][] = vcm_t('Client certificate and key must be given together.');
+	}
+	$r['ok'] = !$r['errors'];
+	return $r;
+}
