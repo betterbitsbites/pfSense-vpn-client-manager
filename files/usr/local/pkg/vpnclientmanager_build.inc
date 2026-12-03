@@ -118,3 +118,134 @@ function vcm_build_wg_peer($parsed, $wg_name, $descr) {
 		'allowedips' => array('row' => $rows),
 	);
 }
+
+/* ---------- OpenVPN, CA, certificate ---------- */
+
+/* PEM block only, "\n" line ends, no empty lines */
+function vcm_pem_normalize($pem) {
+	$pem = str_replace("\r", '', (string)$pem);
+	if (preg_match('/-----BEGIN [^-]+-----.*?-----END [^-]+-----/s', $pem, $m)) {
+		$pem = $m[0];
+	}
+	return implode("\n", array_values(array_filter(array_map('trim', explode("\n", $pem)), 'strlen')));
+}
+
+function vcm_refid() {
+	return bin2hex(random_bytes(7));
+}
+
+/* Existing item in config list $path with the same certificate, else null */
+function vcm_find_by_crt($path, $pem) {
+	$want = vcm_pem_normalize($pem);
+	foreach ((array)config_get_path($path, array()) as $o) {
+		if (is_array($o) && ($o['crt'] ?? '') !== '' && vcm_pem_normalize(base64_decode($o['crt'])) === $want) {
+			return $o;
+		}
+	}
+	return null;
+}
+
+/* CA to use: an existing one with the same certificate, or a new one (in 'new') */
+function vcm_ca_find_or_build($pem, $descr) {
+	if (($o = vcm_find_by_crt('ca', $pem)) !== null) {
+		return array('refid' => $o['refid'], 'new' => null);
+	}
+	$id = vcm_refid();
+	return array('refid' => $id, 'new' => array('refid' => $id, 'descr' => $descr,
+		'crt' => base64_encode(vcm_pem_normalize($pem)), 'prv' => ''));
+}
+
+function vcm_cert_find_or_build($crt, $key, $caref, $descr) {
+	if (($o = vcm_find_by_crt('cert', $crt)) !== null) {
+		return array('refid' => $o['refid'], 'new' => null);
+	}
+	$id = vcm_refid();
+	return array('refid' => $id, 'new' => array('refid' => $id, 'descr' => $descr, 'type' => 'user', 'caref' => $caref,
+		'crt' => base64_encode(vcm_pem_normalize($crt)), 'prv' => base64_encode(vcm_pem_normalize($key))));
+}
+
+/* pfSense compression setting for a "compress"/"comp-lzo" value of the parser */
+function vcm_ovpn_compression($c) {
+	$c = trim((string)$c);
+	if ($c === '') {
+		return array('no', '');
+	}
+	if ($c === 'compress' || $c === 'lzo no') {
+		return array('no', 'none');
+	}
+	if (strpos($c, 'lzo') === 0) {
+		return array('asym', 'lzo');
+	}
+	return array('asym', in_array($c, array('stub', 'stub-v2', 'lz4', 'lz4-v2'), true) ? $c : 'none');
+}
+
+/*
+ * OpenVPN client as pfSense stores it. Further remotes, tun-mtu, tls-crypt-v2
+ * and unknown directives go to custom_options (separated by ";" like pfSense).
+ */
+function vcm_build_ovpn_client($parsed, $entry, $vpnid, $caref, $certref, $descr, $enabled) {
+	$r0 = $parsed['remotes'][0];
+	$proto = strtolower($r0['proto'] ?: $parsed['proto'] ?: 'udp');
+	$custom = array();
+	foreach (array_slice($parsed['remotes'], 1) as $r) {
+		$custom[] = "remote {$r['host']} {$r['port']} " . strtolower($r['proto'] ?: $proto);
+	}
+	foreach ($parsed['custom'] as $line) {
+		$custom[] = $line;
+	}
+	if (($parsed['tun_mtu'] ?? '') !== '') {
+		$custom[] = 'tun-mtu ' . $parsed['tun_mtu'];
+	}
+	list($allow, $comp) = vcm_ovpn_compression($parsed['compress'] ?? '');
+	$ciphers = $parsed['data_ciphers'] ?: (($parsed['cipher'] ?? '') !== '' ? array($parsed['cipher']) : array('AES-256-GCM', 'AES-128-GCM', 'CHACHA20-POLY1305'));
+	$c = array(
+		'vpnid' => (string)$vpnid,
+		'protocol' => (strpos($proto, 'tcp') === 0) ? 'TCP4' : 'UDP4',
+		'dev_mode' => 'tun',
+		'interface' => 'wan',
+		'ipaddr' => '',
+		'local_port' => '',
+		'server_addr' => $r0['host'],
+		'server_port' => (string)$r0['port'],
+		'description' => $descr,
+		'mode' => 'p2p_tls',
+		'topology' => 'subnet',
+		'caref' => $caref,
+		'certref' => $certref,
+		'crlref' => '',
+		'digest' => ($parsed['auth'] ?? '') !== '' ? strtoupper($parsed['auth']) : 'SHA256',
+		'data_ciphers' => implode(',', $ciphers),
+		'data_ciphers_fallback' => ($parsed['cipher'] ?? '') !== '' ? $parsed['cipher'] : 'AES-256-CBC',
+		'allow_compression' => $allow,
+		'compression' => $comp,
+		'create_gw' => 'v4only',
+		'route_no_pull' => 'yes',
+		'route_no_exec' => 'yes',
+		'exit_notify' => ($proto === 'udp') ? '1' : 'none',
+		'verbosity_level' => '1',
+	);
+	$tls = $parsed['tls'];
+	if ($tls['mode'] === 'auth' || $tls['mode'] === 'crypt') {
+		$c['tls'] = base64_encode($tls['key']);
+		$c['tls_type'] = $tls['mode'];
+		$c['tlsauth_keydir'] = ($tls['direction'] !== '') ? (string)$tls['direction'] : 'default';
+	} elseif ($tls['mode'] === 'crypt-v2') {
+		$custom[] = '<tls-crypt-v2>';
+		foreach (explode("\n", vcm_pem_normalize($tls['key'])) as $l) {
+			$custom[] = $l;
+		}
+		$custom[] = '</tls-crypt-v2>';
+	}
+	if (($parsed['remote_cert_tls'] ?? '') !== '') {
+		$c['remote_cert_tls'] = 'yes';
+	}
+	if (!empty($parsed['auth_user_pass'])) {
+		$c['auth_user'] = (string)($entry['ovpn_user'] ?? '');
+		$c['auth_pass'] = (string)($entry['ovpn_pass'] ?? '');
+	}
+	$c['custom_options'] = implode(';', $custom);
+	if (!$enabled) {
+		$c['disable'] = true;
+	}
+	return $c;
+}
