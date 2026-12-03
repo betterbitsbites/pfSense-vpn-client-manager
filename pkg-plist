@@ -3,6 +3,7 @@
 pkg/vpnclientmanager_i18n.inc
 pkg/vpnclientmanager.inc
 pkg/vpnclientmanager_import.inc
+pkg/vpnclientmanager_build.inc
 pkg/vpnclientmanager_apply.inc
 pkg/vpnclientmanager_locations.inc
 pkg/vpnclientmanager_providers.json

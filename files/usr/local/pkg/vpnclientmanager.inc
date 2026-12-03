@@ -11,6 +11,7 @@
 require_once('/usr/local/pkg/vpnclientmanager_i18n.inc');
 require_once('/usr/local/pkg/vpnclientmanager_locations.inc');
 require_once('/usr/local/pkg/vpnclientmanager_import.inc');
+require_once('/usr/local/pkg/vpnclientmanager_build.inc');
 require_once('/usr/local/pkg/vpnclientmanager_apply.inc');
 
 const VCM_VERSION = '0.2.0';
