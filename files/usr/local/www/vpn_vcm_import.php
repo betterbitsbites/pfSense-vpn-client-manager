@@ -150,8 +150,8 @@ if ($notes) {
 	<div class="panel-body table-responsive">
 		<table class="table table-striped table-hover table-condensed">
 			<thead><tr>
-				<th><?=vcm_t('Import')?></th><th><?=vcm_t('Type')?></th><th><?=vcm_t('File')?></th>
-				<th><?=vcm_t('Country')?></th><th><?=vcm_t('City code')?></th><th><?=vcm_t('City')?></th>
+				<th><input type="checkbox" id="vcm-include-all" title="<?=vcm_t('Select all / none')?>"> <?=vcm_t('Import')?></th><th><?=vcm_t('Type')?></th><th><?=vcm_t('File')?></th>
+				<th><?=vcm_t('City code')?></th><th><?=vcm_t('City')?></th>
 				<th><?=vcm_t('Description')?></th><th><?=vcm_t('Gateway name')?></th><th><?=vcm_t('Interface name')?></th>
 				<th><?=vcm_t('Already imported')?></th>
 <?php if ($per_tunnel): ?>
@@ -166,12 +166,11 @@ if ($notes) {
 	$server = ($f['type'] === 'wg') ? $p['peer']['endpoint_host'] . ':' . $p['peer']['endpoint_port'] : $p['remotes'][0]['host'] . ':' . $p['remotes'][0]['port'];
 ?>
 				<tr<?=($r['loc_status'] === 'none') ? ' class="warning"' : ''?>>
-					<td><input type="checkbox" name="include[<?=$i?>]" value="yes"<?=$r['include'] ? ' checked' : ''?>></td>
+					<td><input type="checkbox" class="vcm-include" name="include[<?=$i?>]" value="yes"<?=$r['include'] ? ' checked' : ''?>></td>
 					<td><?=($f['type'] === 'wg') ? 'WG' : 'OVPN'?></td>
 					<td><?=$h($f['name'])?><br><small><?=$h($server)?></small></td>
-					<td><input class="form-control input-sm" size="2" name="country[<?=$i?>]" value="<?=$h($r['country'])?>"></td>
 					<td><input class="form-control input-sm" size="5" name="city_code[<?=$i?>]" value="<?=$h($r['city_code'])?>"></td>
-					<td><?=$h($r['city'])?></td>
+					<td><?=$h(trim($r['city'] . ($r['country'] !== '' ? ' (' . $r['country'] . ')' : '')))?></td>
 					<td><input class="form-control input-sm" name="descr[<?=$i?>]" value="<?=$h($r['descr'])?>"></td>
 					<td><input class="form-control input-sm" name="gw_name[<?=$i?>]" value="<?=$h($r['gw_name'])?>"></td>
 					<td><input class="form-control input-sm" name="if_name[<?=$i?>]" value="<?=$h($r['if_name'])?>"></td>
@@ -216,8 +215,12 @@ if ($notes) {
 		<p class="help-block"><?=vcm_t('After switching the mode, click "Update preview".')?></p>
 <?php if (!$per_tunnel): ?>
 		<div>
+			<button type="button" class="btn btn-xs btn-default" id="vcm-vlans-all"><?=vcm_t('Select all')?></button>
+			<button type="button" class="btn btn-xs btn-default" id="vcm-vlans-none"><?=vcm_t('Select none')?></button>
+		</div>
+		<div>
 <?php foreach ($lan as $k => $l): ?>
-			<label class="checkbox-inline"><input type="checkbox" name="vlans[]" value="<?=$h($k)?>"<?=in_array($k, $opt['vlans'], true) ? ' checked' : ''?>><?=$h($l['descr'])?> <small>(<?=$h($l['subnet'])?>)</small></label>
+			<label class="checkbox-inline"><input type="checkbox" class="vcm-vlan" name="vlans[]" value="<?=$h($k)?>"<?=in_array($k, $opt['vlans'], true) ? ' checked' : ''?>><?=$h($l['descr'])?> <small>(<?=$h($l['subnet'])?>)</small></label>
 <?php endforeach; ?>
 		</div>
 <?php endif; ?>
@@ -245,5 +248,23 @@ if ($errors) {
 </nav>
 <p class="help-block"><?=vcm_t('Creating tunnels follows in version 0.3.0.')?></p>
 </form>
+<script>
+//<![CDATA[
+(function () {
+	function setAll(sel, on) {
+		document.querySelectorAll(sel).forEach(function (c) { c.checked = on; });
+	}
+	var inc = document.getElementById('vcm-include-all');
+	if (inc) {
+		var boxes = document.querySelectorAll('.vcm-include');
+		inc.checked = boxes.length > 0 && Array.prototype.every.call(boxes, function (c) { return c.checked; });
+		inc.addEventListener('change', function () { setAll('.vcm-include', inc.checked); });
+	}
+	var a = document.getElementById('vcm-vlans-all'), n = document.getElementById('vcm-vlans-none');
+	if (a) { a.addEventListener('click', function () { setAll('.vcm-vlan', true); }); }
+	if (n) { n.addEventListener('click', function () { setAll('.vcm-vlan', false); }); }
+})();
+//]]>
+</script>
 <?php
 include('foot.inc');

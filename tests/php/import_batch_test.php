@@ -146,3 +146,11 @@ check(!is_file(VCM_IMPORT_DIR . '/0123456789abcdef.json.tmp'), 'stale tmp remove
 vcm_batch_save($b);
 ob_start(); vcm_deinstall(); ob_end_clean();
 check(!is_dir(VCM_IMPORT_DIR), 'deinstall removes import dir');
+// feedback: country is no longer an input; kept from detection, cleared when the city is changed
+$p = $post;
+unset($p['country']);
+$bc = vcm_batch_apply_post($b, $p);
+check($bc['rows'][$ri]['country'] === 'DE', 'country kept without input');
+$p['city_code'][$ri] = 'AMS';
+$bc = vcm_batch_apply_post($b, $p);
+check($bc['rows'][$ri]['country'] === '' && $bc['rows'][$ri]['city'] === 'Amsterdam', 'country cleared on city change');

@@ -85,3 +85,10 @@ $o = render_page('vpn_vcm_import.php', array(), array('batch' => $m[1] ?? ''), $
 check(strpos($o, 'at most ' . ini_get('max_file_uploads')) !== false, 'warning at upload limit');
 $o = render_page('vpn_vcm_import.php', array(), array(), $cfg);
 check(strpos($o, (string)ini_get('max_file_uploads')) !== false, 'help shows upload limit');
+// feedback: select all / none for VLANs and servers; no country input
+$o = render_page('vpn_vcm_import.php', array('upload' => 'Upload', 'entry' => 'e1'), array(), $cfg, array(), $up);
+preg_match('/batch=([0-9a-f]{16})/', $o, $m);
+$o = render_page('vpn_vcm_import.php', array(), array('batch' => $m[1] ?? ''), $cfg);
+check(strpos($o, 'id="vcm-vlans-all"') !== false && strpos($o, 'id="vcm-vlans-none"') !== false, 'vlan select all/none');
+check(strpos($o, 'id="vcm-include-all"') !== false, 'server select all');
+check(strpos($o, 'name="country[') === false && strpos($o, 'Frankfurt (DE)') !== false, 'country shown with city, no input');

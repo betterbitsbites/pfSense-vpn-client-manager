@@ -955,12 +955,17 @@ function vcm_batch_apply_post($b, $post) {
 			continue; /* row not posted (e.g. cut off by max_input_vars): keep it */
 		}
 		$r['include'] = !empty($post['include'][$i]);
-		$c = strtoupper($s('country', $i));
-		$r['country'] = preg_match('/^[A-Z]{2}$/', $c) ? $c : '';
+		if (isset($post['country'][$i])) {
+			$c = strtoupper($s('country', $i));
+			$r['country'] = preg_match('/^[A-Z]{2}$/', $c) ? $c : '';
+		}
 		$cc = strtoupper($s('city_code', $i));
 		$cc = preg_match('/^[A-Z0-9]{2,8}$/', $cc) ? $cc : '';
 		if ($cc !== $r['city_code']) {
 			$r['city'] = ($cc !== '') ? (string)vcm_location_city($cc) : '';
+			if (!isset($post['country'][$i]) && $cc !== '') {
+				$r['country'] = ''; /* the detected country may not fit the new city */
+			}
 		}
 		$was_guess = ($r['loc_status'] === 'guess' && $cc === $r['city_code']);
 		$r['city_code'] = $cc;
