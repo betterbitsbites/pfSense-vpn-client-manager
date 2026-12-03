@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2 – 2026-12-04
+
+- Preview: notes about OpenVPN directives are combined into one line per
+  file ("Ignored on pfSense: route, route-ipv6, verb …" and "Not taken over:
+  …"); each directive is named once, even if it appears several times.
+- The notes column and the city code field have a minimum width, so the notes
+  no longer wrap after every word.
+
 ## 0.3.1 – 2026-12-03
 
 Fixes from the first test on a real box.

@@ -251,6 +251,7 @@ function vcm_parse_ovpn($text, $aux = array()) {
 		'auth-retry', 'connect-retry', 'connect-retry-max', 'connect-timeout', 'server-poll-timeout', 'hand-window',
 		'tran-window', 'explicit-exit-notify', 'sndbuf', 'rcvbuf', 'txqueuelen', 'mute-replay-warnings',
 		'replay-window', 'remote-cert-ku', 'remote-cert-eku', 'ns-cert-type', 'float', 'persist-remote-ip');
+	$ign = $drop = array();
 	$blocks = array();
 	$lines = array();
 	$in = null;
@@ -353,19 +354,26 @@ function vcm_parse_ovpn($text, $aux = array()) {
 				break;
 			}
 			if (in_array($d, $ignored, true)) {
-				$w = vcm_t('Directive %s is ignored on pfSense.', $d);
-				if (in_array($d, array('redirect-gateway', 'route', 'route-ipv6'), true)) {
-					$w .= ' ' . vcm_t('Routing through the tunnel is set by your policy rules.');
-				}
-				$r['warnings'][] = $w;
+				$ign[$d] = true;
 				break;
 			}
 			if (!in_array($d, $safe, true) || strpbrk($t, ';`$|<>') !== false) {
-				$r['warnings'][] = vcm_t('Directive %s is not taken over: only known safe options are passed to OpenVPN.', $d);
+				$drop[$d] = true;
 				break;
 			}
 			$r['custom'][] = $t;
 		}
+	}
+	/* one note per kind, each directive named once */
+	if ($ign) {
+		$w = vcm_t('Ignored on pfSense: %s.', implode(', ', array_keys($ign)));
+		if (array_intersect(array_keys($ign), array('redirect-gateway', 'route', 'route-ipv6'))) {
+			$w .= ' ' . vcm_t('Routing through the tunnel is set by your policy rules.');
+		}
+		$r['warnings'][] = $w;
+	}
+	if ($drop) {
+		$r['warnings'][] = vcm_t('Not taken over (only known safe options are passed to OpenVPN): %s.', implode(', ', array_keys($drop)));
 	}
 	if ($r['dev_type'] === 'tap') {
 		$r['errors'][] = vcm_t('TAP devices (dev tap) are not supported.');

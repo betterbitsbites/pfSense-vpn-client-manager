@@ -242,7 +242,7 @@ if ($notes) {
 					<td><input type="checkbox" class="vcm-include" name="include[<?=$i?>]" value="yes"<?=$r['include'] ? ' checked' : ''?>></td>
 					<td><?=($f['type'] === 'wg') ? 'WG' : 'OVPN'?></td>
 					<td><?=$h($f['name'])?><br><small><?=$h($server)?></small></td>
-					<td><input class="form-control input-sm" size="5" name="city_code[<?=$i?>]" value="<?=$h($r['city_code'])?>"></td>
+					<td><input class="form-control input-sm" style="min-width: 5em" name="city_code[<?=$i?>]" value="<?=$h($r['city_code'])?>"></td>
 					<td><?=$h(trim($r['city'] . ($r['country'] !== '' ? ' (' . $r['country'] . ')' : '')))?></td>
 					<td><input class="form-control input-sm" style="min-width: 11em" name="descr[<?=$i?>]" value="<?=$h($r['descr'])?>"></td>
 					<td><input class="form-control input-sm" style="min-width: 13em" name="gw_name[<?=$i?>]" value="<?=$h($r['gw_name'])?>"></td>
@@ -266,7 +266,7 @@ if ($notes) {
 <?php endforeach; ?>
 					</td>
 <?php endif; ?>
-					<td>
+					<td class="vcm-notes" style="min-width: 16em">
 <?php foreach ($r['errors'] as $x): ?>
 						<div class="text-danger"><?=$h($x)?></div>
 <?php endforeach; ?>

@@ -4,10 +4,12 @@ $F = __DIR__ . '/fixtures';
 $bad = '/PHP (Warning|Notice|Fatal|Deprecated)|Warning:|Notice:|Fatal error|Deprecated:/';
 
 // warnings: route/route-ipv6 ignored (routing), persist-remote-ip kept
-$p = vcm_parse_ovpn("client\ndev tun\nremote vpn.example.test 1194\npersist-remote-ip\nroute 10.0.0.0 255.0.0.0\nroute-ipv6 ::/0\n");
+$p = vcm_parse_ovpn("client\ndev tun\nremote vpn.example.test 1194\npersist-remote-ip\nroute 10.0.0.0 255.0.0.0\nroute 172.16.0.0 255.240.0.0\nroute-ipv6 ::/0\n");
 check(in_array('persist-remote-ip', $p['custom'], true), 'persist-remote-ip kept');
-check(count(preg_grep('/route(-ipv6)? is ignored on pfSense\. Routing through the tunnel is set by your policy rules/', $p['warnings'])) === 2, 'route lines: ignored with routing hint');
-check(count(preg_grep('/safe options/', $p['warnings'])) === 0, 'no safety warning for route lines');
+check(in_array('Ignored on pfSense: route, route-ipv6. Routing through the tunnel is set by your policy rules.', $p['warnings'], true), 'route lines: one note with routing hint');
+check(count(preg_grep('/safe options/', $p['warnings'])) === 0 && count($p['warnings']) === 1, 'no safety warning for route lines, one note');
+$q = vcm_parse_ovpn("client\ndev tun\nremote vpn.example.test 1194\nverb 3\nroute-delay 5\n");
+check($q['warnings'] === array('Ignored on pfSense: verb, route-delay.'), 'ignored directives without routing hint');
 
 ob_start();
 vcm_provider_save(array('name' => 'Privado', 'short' => 'PRIV'));

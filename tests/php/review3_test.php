@@ -9,7 +9,7 @@ $ov = "client\ndev tun\nproto udp\nremote vpn.example.test 1194\nauth-user-pass\
 	. "<ca>\n-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----\n</ca>\n";
 $p = vcm_parse_ovpn($ov);
 check($p['custom'] === array('mssfix 1400', 'reneg-sec 0', 'auth-nocache', 'verify-x509-name srv name'), 'C1 only allowed directives kept (got ' . json_encode($p['custom']) . ')');
-check(count(preg_grep('/route-up|plugin|tls-verify|learn-address|status/', $p['warnings'])) >= 5, 'C1 dropped directives warned');
+check(in_array('Not taken over (only known safe options are passed to OpenVPN): route-up, plugin, tls-verify, learn-address, status, mssfix.', $p['warnings'], true), 'C1 dropped directives in one note');
 check(count(preg_grep('/;/', $p['custom'])) === 0, 'C1 no semicolons');
 
 // I4 / I5 / I6: OpenVPN defaults like OpenVPN itself

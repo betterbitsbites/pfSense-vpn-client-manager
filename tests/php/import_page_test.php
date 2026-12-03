@@ -92,3 +92,6 @@ $o = render_page('vpn_vcm_import.php', array(), array('batch' => $m[1] ?? ''), $
 check(strpos($o, 'id="vcm-vlans-all"') !== false && strpos($o, 'id="vcm-vlans-none"') !== false, 'vlan select all/none');
 check(strpos($o, 'id="vcm-include-all"') !== false, 'server select all');
 check(strpos($o, 'name="country[') === false && strpos($o, 'Frankfurt (DE)') !== false, 'country shown with city, no input');
+// 0.3.2: notes column and city code get a minimum width
+check(preg_match('/<td[^>]*min-width: ?16em[^>]*>\s*(<div|<\/td)/', $o) === 1 || strpos($o, 'class="vcm-notes"') !== false, 'notes column has a minimum width');
+check(preg_match('/style="min-width: ?5em"[^>]*name="city_code\[/', $o) === 1, 'city code wide enough');
