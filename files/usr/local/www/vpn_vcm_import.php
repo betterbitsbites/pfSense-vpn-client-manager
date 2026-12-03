@@ -244,10 +244,10 @@ if ($notes) {
 					<td><?=$h($f['name'])?><br><small><?=$h($server)?></small></td>
 					<td><input class="form-control input-sm" size="5" name="city_code[<?=$i?>]" value="<?=$h($r['city_code'])?>"></td>
 					<td><?=$h(trim($r['city'] . ($r['country'] !== '' ? ' (' . $r['country'] . ')' : '')))?></td>
-					<td><input class="form-control input-sm" name="descr[<?=$i?>]" value="<?=$h($r['descr'])?>"></td>
-					<td><input class="form-control input-sm" name="gw_name[<?=$i?>]" value="<?=$h($r['gw_name'])?>"></td>
-					<td><input class="form-control input-sm" name="if_name[<?=$i?>]" value="<?=$h($r['if_name'])?>"></td>
-					<td><input class="form-control input-sm" size="12" name="monitor[<?=$i?>]" value="<?=$h($r['monitor'] ?? '')?>" placeholder="<?=vcm_t('not monitored')?>"></td>
+					<td><input class="form-control input-sm" style="min-width: 11em" name="descr[<?=$i?>]" value="<?=$h($r['descr'])?>"></td>
+					<td><input class="form-control input-sm" style="min-width: 13em" name="gw_name[<?=$i?>]" value="<?=$h($r['gw_name'])?>"></td>
+					<td><input class="form-control input-sm" style="min-width: 13em" name="if_name[<?=$i?>]" value="<?=$h($r['if_name'])?>"></td>
+					<td><input class="form-control input-sm" style="min-width: 9em" name="monitor[<?=$i?>]" value="<?=$h($r['monitor'] ?? '')?>" placeholder="<?=vcm_t('not monitored')?>"></td>
 					<td>
 <?php if ($r['dup_tunnel'] !== ''): ?>
 						<select class="form-control input-sm" name="dup_action[<?=$i?>]">
@@ -301,6 +301,17 @@ if ($notes) {
 	</div>
 </div>
 
+<?php if (vcm_batch_needs_auth($batch)): $be = vcm_batch_entry($batch) ?? array(); ?>
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=$h(vcm_t('OpenVPN credentials for %s', $entry ? vcm_entry_name($entry) : '?'))?></h2></div>
+	<div class="panel-body">
+		<input class="form-control" style="max-width: 20em; display: inline-block" name="ovpn_user" autocomplete="off" placeholder="<?=vcm_t('User name')?>" value="<?=$h($be['ovpn_user'] ?? '')?>">
+		<input class="form-control" style="max-width: 20em; display: inline-block" type="password" name="ovpn_pass" autocomplete="new-password" placeholder="<?=(($be['ovpn_pass'] ?? '') !== '') ? vcm_t('(unchanged)') : vcm_t('Password')?>">
+		<p class="help-block"><?=vcm_t('The OpenVPN files need a user name and password of your provider account. They are stored with the entry when the tunnels are created.')?></p>
+	</div>
+</div>
+<?php endif; ?>
+
 <?php $dgw = vcm_default_gw_proposal(); if ($dgw !== null): ?>
 <div class="panel panel-default">
 	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Default gateway')?></h2></div>
@@ -339,7 +350,7 @@ if ($errors) {
 ?>
 <nav class="action-buttons">
 	<button type="submit" name="refresh" value="1" class="btn btn-primary"><i class="fa-solid fa-arrows-rotate icon-embed-btn"></i><?=vcm_t('Update preview')?></button>
-	<button type="submit" name="create" value="1" class="btn btn-success"<?=$errors ? ' disabled' : ''?>><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Create')?></button>
+	<button type="submit" name="create" value="1" class="btn btn-success"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Create')?></button>
 	<button type="submit" name="cancel" value="1" class="btn btn-danger"><i class="fa-solid fa-xmark icon-embed-btn"></i><?=vcm_t('Cancel import')?></button>
 </nav>
 <p class="help-block"><?=vcm_t('"Create" saves your inputs and shows the list of changes; nothing is changed before you confirm it.')?></p>

@@ -242,7 +242,7 @@ function vcm_parse_ovpn($text, $aux = array()) {
 	   useless or harmful on pfSense (dropped with a warning) */
 	$silent = array('client', 'pull', 'tls-client', 'nobind', 'persist-key', 'persist-tun', 'resolv-retry');
 	$ignored = array('verb', 'mute', 'script-security', 'up', 'down', 'block-outside-dns', 'route-method',
-		'route-delay', 'setenv', 'redirect-gateway', 'dhcp-option', 'register-dns');
+		'route-delay', 'setenv', 'redirect-gateway', 'dhcp-option', 'register-dns', 'route', 'route-ipv6');
 	/* only these further directives go to the custom options: they cannot run
 	   programs or touch files (pfSense runs OpenVPN with script-security 3) */
 	$safe = array('mssfix', 'fragment', 'reneg-sec', 'reneg-bytes', 'reneg-pkts', 'ping', 'ping-restart', 'ping-exit',
@@ -250,7 +250,7 @@ function vcm_parse_ovpn($text, $aux = array()) {
 		'tls-ciphersuites', 'tls-version-min', 'tls-version-max', 'tls-groups', 'ecdh-curve', 'auth-nocache',
 		'auth-retry', 'connect-retry', 'connect-retry-max', 'connect-timeout', 'server-poll-timeout', 'hand-window',
 		'tran-window', 'explicit-exit-notify', 'sndbuf', 'rcvbuf', 'txqueuelen', 'mute-replay-warnings',
-		'replay-window', 'remote-cert-ku', 'remote-cert-eku', 'ns-cert-type', 'float');
+		'replay-window', 'remote-cert-ku', 'remote-cert-eku', 'ns-cert-type', 'float', 'persist-remote-ip');
 	$blocks = array();
 	$lines = array();
 	$in = null;
@@ -354,7 +354,7 @@ function vcm_parse_ovpn($text, $aux = array()) {
 			}
 			if (in_array($d, $ignored, true)) {
 				$w = vcm_t('Directive %s is ignored on pfSense.', $d);
-				if ($d === 'redirect-gateway') {
+				if (in_array($d, array('redirect-gateway', 'route', 'route-ipv6'), true)) {
 					$w .= ' ' . vcm_t('Routing through the tunnel is set by your policy rules.');
 				}
 				$r['warnings'][] = $w;
@@ -1025,7 +1025,38 @@ function vcm_batch_apply_post($b, $post) {
 	if (isset($post['default_gw_shown'])) {
 		$b['options']['set_default_gw'] = !empty($post['set_default_gw']);
 	}
+	/* OpenVPN credentials typed in the preview; an empty password keeps the one given before */
+	foreach (array('ovpn_user', 'ovpn_pass') as $k) {
+		if (is_string($post[$k] ?? null) && trim($post[$k]) !== '') {
+			$b['options'][$k] = trim($post[$k]);
+		}
+	}
 	return vcm_batch_derive($b);
+}
+
+/* The entry of a batch with the OpenVPN credentials typed in its preview */
+function vcm_batch_entry($b) {
+	$e = vcm_entry($b['entry']);
+	if ($e === null) {
+		return null;
+	}
+	foreach (array('ovpn_user', 'ovpn_pass') as $k) {
+		if (($b['options'][$k] ?? '') !== '') {
+			$e[$k] = $b['options'][$k];
+		}
+	}
+	return $e;
+}
+
+/* OpenVPN files of the batch that need a user name and password */
+function vcm_batch_needs_auth($b) {
+	foreach ($b['rows'] as $r) {
+		$f = $b['files'][$r['file']];
+		if (!empty($r['include']) && ($r['dup_action'] ?? '') !== 'skip' && $f['type'] === 'ovpn' && !empty($f['parsed']['auth_user_pass'])) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /* Errors that prevent creating the tunnels of a batch */
@@ -1035,7 +1066,7 @@ function vcm_batch_errors($b) {
 		$e[] = vcm_t('The entry of this import no longer exists.');
 	}
 	$any = false;
-	$entry = vcm_entry($b['entry']) ?? array();
+	$entry = vcm_batch_entry($b) ?? array();
 	$monitors = array();
 	foreach ((array)config_get_path('gateways/gateway_item', array()) as $g) {
 		foreach (array('monitor', 'gateway') as $f) {
@@ -1060,8 +1091,8 @@ function vcm_batch_errors($b) {
 		}
 		$f = $b['files'][$r['file']];
 		$upd = ($r['dup_action'] === 'update' && $r['dup_tunnel'] !== '') ? vcm_tunnel($r['dup_tunnel']) : null;
-		if ($f['type'] === 'ovpn' && !empty($f['parsed']['auth_user_pass']) && ($entry['ovpn_user'] ?? '') === '') {
-			$e[] = vcm_t('%s needs an OpenVPN user name and password: enter them in the entry first.', $f['name']);
+		if ($f['type'] === 'ovpn' && !empty($f['parsed']['auth_user_pass']) && (($entry['ovpn_user'] ?? '') === '' || ($entry['ovpn_pass'] ?? '') === '')) {
+			$e[] = vcm_t('%s needs an OpenVPN user name and password: enter them below.', $f['name']);
 		}
 		if ($upd === null) {
 			foreach (array_merge(vcm_name_errors($r['gw_name'], 'gw'), vcm_name_errors($r['if_name'], $f['type'] === 'ovpn' ? 'if_ovpn' : 'if')) as $x) {

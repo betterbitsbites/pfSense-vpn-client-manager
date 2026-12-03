@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.1 – 2026-12-03
+
+Fixes from the first test on a real box.
+
+- "Create" is always clickable: it takes over the inputs (e.g. VLANs chosen
+  with "Select all") and returns to the preview if something is missing.
+  Before, the button stayed disabled until "Update preview" was clicked.
+- OpenVPN user name and password can be entered right in the preview; they
+  are stored with the entry when the tunnels are created. The password is
+  never shown again.
+- `route` and `route-ipv6` lines are reported as ignored on pfSense (routing
+  is set by policy rules) instead of as unsafe; `persist-remote-ip` is taken
+  over.
+- Wider input fields for description, gateway, interface and monitor IP.
+
 ## 0.3.0 – 2026-12-03
 
 Phase 3: creating the tunnels.

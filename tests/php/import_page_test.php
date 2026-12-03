@@ -36,7 +36,7 @@ check(strpos($o, 'de-fra.conf') !== false && strpos($o, 'x.zip') !== false && st
 preg_match('/^PrivateKey = (.*)$/m', file_get_contents("$F/de-fra.conf"), $k);
 check(strpos($o, trim($k[1])) === false, 'private key not in page');
 check(strpos($o, 'BEGIN CERTIFICATE') === false && strpos($o, 'Static key') === false, 'no certificates or tls keys in page');
-check(preg_match('/<button[^>]*name="create"[^>]*disabled/', $o) === 1, 'create disabled while errors (ovpn credentials missing)');
+check(preg_match('/<button[^>]*name="create"[^>]*disabled/', $o) === 0 && strpos($o, 'name="ovpn_user"') !== false, 'create clickable, credentials asked in preview');
 check(strpos($o, '0.3.0') === false, 'no version hint any more');
 
 // refresh_changes_location

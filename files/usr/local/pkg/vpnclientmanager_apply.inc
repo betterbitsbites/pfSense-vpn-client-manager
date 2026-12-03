@@ -117,7 +117,7 @@ function vcm_batch_plan($b) {
 	$ch = function ($kind, $action, $label, $detail = '') use (&$plan) {
 		$plan['changes'][] = array('kind' => $kind, 'action' => $action, 'label' => $label, 'detail' => $detail);
 	};
-	$entry = vcm_entry($b['entry']);
+	$entry = vcm_batch_entry($b);
 	$prov = vcm_provider($entry['provider']) ?? array('name' => '');
 	$lan = vcm_lan_interfaces();
 	$order = vcm_interface_order();
@@ -359,6 +359,11 @@ function vcm_batch_plan($b) {
 	$plan['entry'] = array('id' => $entry['id'], 'last_vlans_mode' => $b['options']['vlan_mode'],
 		'last_vlans' => ($b['options']['vlan_mode'] === 'same') ? implode(',', $b['options']['vlans']) : '',
 		'key_validity_days' => (string)$b['options']['key_validity_days']);
+	foreach (array('ovpn_user', 'ovpn_pass') as $k) {
+		if (($b['options'][$k] ?? '') !== '') {
+			$plan['entry'][$k] = $b['options'][$k];
+		}
+	}
 	if (!empty($b['options']['shared_wg'])) {
 		foreach ($rows as $r) {
 			if ($b['files'][$r['file']]['type'] === 'wg') {
