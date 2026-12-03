@@ -302,3 +302,85 @@ function vcm_batch_plan($b) {
 	$ch('entry', 'update', vcm_entry_name($entry), vcm_t('last VLAN choice, key validity') . (isset($plan['entry']['wg_privkey']) ? ', ' . vcm_t('shared WireGuard key') : ''));
 	return $plan;
 }
+
+/* ---------- execute ---------- */
+
+/* Sets fields of an entry without write_config (part of a larger change) */
+function vcm_entry_set_fields($id, $fields) {
+	$rows = vcm_list_get('entries');
+	foreach ($rows as $i => $e) {
+		if (($e['id'] ?? '') === $id) {
+			foreach ($fields as $k => $v) {
+				if ($k !== 'id') {
+					$rows[$i][$k] = (string)$v;
+				}
+			}
+		}
+	}
+	vcm_list_set('entries', $rows);
+}
+
+/* Runs one reload step; an exception or missing function becomes a reload error */
+function vcm_reload_step(&$errors, $fn, ...$args) {
+	$before = count($GLOBALS['vcm_call_log'] ?? array());
+	try {
+		vcm_call($fn, ...$args);
+	} catch (Throwable $ex) {
+		$errors[] = "{$fn}: " . $ex->getMessage();
+		return;
+	}
+	$log = $GLOBALS['vcm_call_log'] ?? array();
+	if (count($log) > $before && end($log) === "missing {$fn}") {
+		$errors[] = vcm_t('%s is not available on this system.', $fn);
+	}
+}
+
+/*
+ * Creates/updates everything of a batch: plans again (the box may have changed),
+ * writes all config paths with one write_config, then reloads.
+ * Returns array(ok, errors, tunnels => ids, reload_errors).
+ */
+function vcm_batch_execute($b) {
+	$plan = vcm_batch_plan($b);
+	$res = array('ok' => false, 'errors' => $plan['errors'], 'tunnels' => array(), 'reload_errors' => array(), 'changes' => count($plan['changes']));
+	if ($plan['errors']) {
+		return $res;
+	}
+	foreach ($plan['paths'] as $path => $value) {
+		config_set_path($path, $value);
+	}
+	$max = (int)config_get_path(VCM_CFG . '/counters/t', 0);
+	foreach ($plan['tunnels'] as $t) {
+		vcm_tunnel_save($t);
+		$res['tunnels'][] = $t['id'];
+		$max = max($max, (int)substr($t['id'], 1));
+	}
+	config_set_path(VCM_CFG . '/counters/t', (string)$max);
+	vcm_entry_set_fields($plan['entry']['id'], $plan['entry']);
+	write_config(vcm_t('VPN Client Manager: %d tunnels created or updated', count($plan['tunnels'])));
+	vcm_batch_delete($b['id']);
+	$res['ok'] = true;
+
+	$err = &$res['reload_errors'];
+	if ($plan['reload']['wg']) {
+		vcm_reload_step($err, 'wg_resync');
+		if (vcm_call('wg_is_service_running')) {
+			vcm_reload_step($err, 'wg_tunnel_sync', $plan['reload']['wg'], true);
+		} else {
+			vcm_reload_step($err, 'wg_service_fpm_restart');
+		}
+	}
+	foreach ($plan['reload']['ovpn'] as $c) {
+		vcm_reload_step($err, 'openvpn_resync', 'client', $c);
+	}
+	foreach ($plan['reload']['if'] as $ifk) {
+		vcm_reload_step($err, 'interface_configure', $ifk, true);
+	}
+	vcm_reload_step($err, 'setup_gateways_monitor');
+	vcm_reload_step($err, 'system_routing_configure');
+	vcm_reload_step($err, 'filter_configure');
+	if ($plan['reload']['ovpn']) {
+		vcm_reload_step($err, 'services_unbound_configure', false);
+	}
+	return $res;
+}
