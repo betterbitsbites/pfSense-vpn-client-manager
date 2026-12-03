@@ -169,6 +169,7 @@ function vcm_dict_de() {
 		'Optional regular expression for the location in the file names of this provider, e.g. /^([a-z]{2})-([a-z]{3})/i (1st group = country, 2nd group = city code). Empty = built-in detection.' => 'Optionaler regulärer Ausdruck für den Standort in den Dateinamen dieses Anbieters, z. B. /^([a-z]{2})-([a-z]{3})/i (1. Gruppe = Land, 2. Gruppe = Städtekürzel). Leer = eingebaute Erkennung.',
 		'Optional URL of a provider values list (JSON, same format as the built-in list). Leave empty to use only the built-in list.' => 'Optionale URL einer Anbieterwerte-Liste (JSON, gleiches Format wie die eingebaute Liste). Leer lassen, um nur die eingebaute Liste zu verwenden.',
 		'Optional, for providers that state an expiry date (YYYY-MM-DD).' => 'Optional, für Anbieter, die ein Ablaufdatum nennen (JJJJ-MM-TT).',
+		'Outbound NAT is disabled (Firewall > NAT > Outbound). Switch it to hybrid or manual first.' => 'Outbound-NAT ist deaktiviert (Firewall > NAT > Outbound). Zuerst auf hybrid oder manuell umstellen.',
 		'Overview' => 'Übersicht',
 		'Own codes' => 'Eigene Kürzel',
 		'Peer Endpoint is missing.' => 'Endpoint des Peers fehlt.',
