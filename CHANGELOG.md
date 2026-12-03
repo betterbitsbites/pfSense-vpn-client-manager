@@ -22,6 +22,8 @@ Phase 2: import up to the preview (nothing is created yet).
 - Duplicates by file name (update / create additionally / skip), VLANs
   preselected with the entry's last choice, key validity with warnings for
   very short lifetimes, note when all WireGuard files share one key.
+- Preview: "select all" for servers and VLANs; the country is shown next to
+  the city instead of as its own input (only the city code is edited).
 - The upload is kept under `/var/db/vcm_import` (mode 0600, removed after
   24 h or on cancel), not in config.xml; private keys never appear in the page.
 

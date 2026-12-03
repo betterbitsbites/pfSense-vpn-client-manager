@@ -128,6 +128,18 @@ Die Übersicht gruppiert alle Tunnel nach Anbieter-Eintrag → Typ (OpenVPN/Wire
 - Löschen – entfernt Tunnel, Interface, Gateway und NAT-Regeln
 - Monitor-IP nachträglich zuweisen
 
+**Nicht abgedeckte Interfaces (VLANs):** Wird nach dem Import ein neues VLAN/Interface angelegt, fehlen ihm die Outbound-NAT-Regeln auf die VPN-Interfaces. Die Übersicht prüft bei jedem Aufruf alle internen Interfaces (dieselbe Liste wie beim Import: aktiv, statische IPv4, kein WAN, kein VPN) gegen die NAT-Regeln der verwalteten Tunnel und zeigt einen deutlichen Hinweis:
+
+- **Nicht abgedeckt:** Das Interface hat zu keinem verwalteten Tunnel eine NAT-Regel.
+- **Teilweise abgedeckt:** Das Interface hat Regeln zu einigen, aber nicht allen Tunneln eines Eintrags, während andere Interfaces alle haben (schwächerer Hinweis, mit Liste der fehlenden Tunnel).
+
+Pro Hinweis zwei Aktionen:
+
+- **Zu Tunneln hinzufügen:** Auswahl der Einträge/Tunnel (vorbelegt mit denen, die die meisten anderen Interfaces haben), Vorschau der neuen Regeln (ISAKMP + allgemein, Source „<Interface> subnets“, gleich einsortiert), Anlegen erst nach Bestätigung. Bestehende Regeln werden nicht verändert.
+- **Bewusst ausnehmen:** Das Interface soll nicht über VPN gehen (z. B. Management); der Hinweis verschwindet. Die Liste der ausgenommenen Interfaces steht in den Einstellungen und ist dort rückgängig zu machen.
+
+Die VLAN-Auswahl beim Import bietet „Alle auswählen“ / „Keine auswählen“.
+
 **Schutzprüfungen vor Deaktivieren und Löschen:** Steckt das Gateway noch in einer Policy-Regel oder Gateway-Gruppe des Users, ist die Aktion gesperrt. Das Tool zeigt, wo das Gateway benutzt wird. Grund: Beim Deaktivieren eines Gateways in einer Policy-Regel kann der Verkehr ungeschützt über WAN gehen.
 
 ## NAT aufräumen
