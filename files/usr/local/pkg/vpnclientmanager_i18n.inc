@@ -50,11 +50,14 @@ function vcm_dict_de() {
 		return $d;
 	}
 	$d = array(
+		'%1$s is longer than %2$d characters.' => '%1$s ist länger als %2$d Zeichen.',
 		'%d built-in codes (IATA airport and city codes)' => '%d eingebaute Kürzel (IATA-Flughafen- und Städtecodes)',
 		'%d days' => '%d Tage',
 		'%d tunnels' => '%d Tunnel',
+		'%s is a reserved name.' => '%s ist ein reservierter Name.',
 		'%s must contain {LOC}.' => '%s muss {LOC} enthalten.',
 		'%s: keys are valid only briefly (%s). The provider is hardly suitable for permanent use on pfSense.' => '%s: Schlüssel gelten nur kurz (%s). Der Anbieter ist für den Dauerbetrieb auf der pfSense kaum geeignet.',
+		'%s: only letters, digits and underscore, not starting with a digit.' => '%s: nur Buchstaben, Ziffern und Unterstrich, nicht mit einer Ziffer beginnend.',
 		'%s: only letters, digits, underscore and the placeholders {T}, {LOC}, {SHORT} are allowed.' => '%s: Erlaubt sind nur Buchstaben, Ziffern, Unterstrich und die Platzhalter {T}, {LOC}, {SHORT}.',
 		'2-6 letters or digits, used in gateway and interface names (e.g. PRIV in GW_WVPNFRA_PRIV). Leave empty for known providers to use the built-in short name.' => '2–6 Buchstaben oder Ziffern, wird in Gateway- und Interface-Namen verwendet (z. B. PRIV in GW_WVPNFRA_PRIV). Bei bekannten Anbietern leer lassen, um das eingebaute Kürzel zu verwenden.',
 		'A provider named "%s" already exists.' => 'Ein Anbieter „%s“ existiert bereits.',
@@ -131,6 +134,7 @@ function vcm_dict_de() {
 		'Location codes' => 'Standort-Kürzel',
 		'Location codes, line %d: expected "CODE=City" with a code of 2-8 letters or digits.' => 'Standort-Kürzel, Zeile %d: erwartet „KÜRZEL=Stadt“ mit einem Kürzel aus 2–8 Buchstaben oder Ziffern.',
 		'Location not detected – import only after confirmation.' => 'Standort nicht erkannt – Import nur nach Bestätigung.',
+		'Monitor IP %s is not a valid IPv4 address.' => 'Monitor-IP %s ist keine gültige IPv4-Adresse.',
 		'Monthly' => 'Monatlich',
 		'More than %d files in one upload.' => 'Mehr als %d Dateien in einem Upload.',
 		'MTU is not a number.' => 'MTU ist keine Zahl.',
@@ -221,6 +225,8 @@ function vcm_dict_de() {
 		'The entry of this import no longer exists.' => 'Der Eintrag dieses Imports existiert nicht mehr.',
 		'The file is empty.' => 'Die Datei ist leer.',
 		'The file is larger than 1 MiB.' => 'Die Datei ist größer als 1 MiB.',
+		'The monitor IP must differ from the tunnel address %s.' => 'Die Monitor-IP muss sich von der Tunnel-Adresse %s unterscheiden.',
+		'The name must not be empty.' => 'Der Name darf nicht leer sein.',
 		'The provider account the servers belong to. Applies to all files of this upload.' => 'Der Anbieter-Account, zu dem die Server gehören. Gilt für alle Dateien dieses Uploads.',
 		'These files were not imported:' => 'Diese Dateien wurden nicht importiert:',
 		'These interfaces of the last choice no longer exist and were removed: %s' => 'Diese Interfaces der letzten Wahl gibt es nicht mehr, sie wurden entfernt: %s',

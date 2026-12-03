@@ -180,3 +180,15 @@ foreach (array('wg_resync', 'wg_tunnel_sync', 'wg_service_fpm_restart', 'openvpn
 	}
 }
 function wg_is_service_running() { $GLOBALS['vcm_call_log'][] = 'wg_is_service_running([])'; return (bool)getenv('WG_RUNNING'); }
+/* Gateways as pfSense reports them; env DEFAULT_GW marks the current default */
+function return_gateways_array($disabled = false, $localhost = false, $inactive = false) {
+	$out = array();
+	foreach ((array)config_get_path('gateways/gateway_item', array()) as $g) {
+		$g['ipprotocol'] = $g['ipprotocol'] ?? 'inet';
+		if (getenv('DEFAULT_GW') === $g['name']) {
+			$g['isdefaultgw'] = true;
+		}
+		$out[$g['name']] = $g;
+	}
+	return $out;
+}

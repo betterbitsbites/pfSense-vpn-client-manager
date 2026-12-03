@@ -249,3 +249,100 @@ function vcm_build_ovpn_client($parsed, $entry, $vpnid, $caref, $certref, $descr
 	}
 	return $c;
 }
+
+/* ---------- interface and gateway ---------- */
+
+/* Assigned interface: WireGuard with static /32 and upstream gateway, OpenVPN without address */
+function vcm_build_interface($type, $realif, $descr, $address, $gw_name, $enabled) {
+	$i = array('descr' => $descr, 'if' => $realif);
+	if ($enabled) {
+		$i['enable'] = '';
+	}
+	if ($type === 'wg') {
+		list($ip, $bits) = array_pad(explode('/', (string)$address, 2), 2, '32');
+		$i['ipaddr'] = $ip;
+		$i['subnet'] = $bits;
+		$i['gateway'] = $gw_name;
+	}
+	return $i;
+}
+
+/* Gateway: WireGuard uses the own tunnel address (Netgate recipe), OpenVPN is dynamic */
+function vcm_build_gateway($type, $if_key, $name, $wg_ip, $monitor, $descr, $enabled) {
+	$g = array(
+		'interface' => $if_key,
+		'gateway' => ($type === 'wg') ? $wg_ip : 'dynamic',
+		'name' => $name,
+		'weight' => '1',
+		'ipprotocol' => 'inet',
+		'descr' => $descr,
+	);
+	if ($monitor !== '') {
+		$g['monitor'] = $monitor;
+	} else {
+		$g['monitor_disable'] = '';
+	}
+	if (!$enabled) {
+		$g['disabled'] = '';
+	}
+	return $g;
+}
+
+/* Errors of a monitor IP for a gateway with address $gw_ip */
+function vcm_gateway_errors($gw_ip, $monitor) {
+	if ($monitor === '') {
+		return array();
+	}
+	if (!filter_var($monitor, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+		return array(vcm_t('Monitor IP %s is not a valid IPv4 address.', $monitor));
+	}
+	if ($monitor === $gw_ip) {
+		return array(vcm_t('The monitor IP must differ from the tunnel address %s.', $gw_ip));
+	}
+	return array();
+}
+
+/* Words pf and pfSense reserve; interface keys are reserved too */
+function vcm_pf_reserved() {
+	return array('all', 'any', 'block', 'pass', 'match', 'from', 'to', 'in', 'out', 'on', 'proto', 'port', 'self',
+		'inet', 'inet6', 'scrub', 'table', 'nat', 'rdr', 'binat', 'antispoof', 'anchor', 'set', 'queue', 'altq',
+		'label', 'tag', 'tagged', 'keep', 'state', 'flags', 'quick', 'log', 'route', 'reply', 'dup', 'user', 'group',
+		'icmp', 'tcp', 'udp', 'ipsec', 'enc0', 'l2tp', 'pppoe', 'openvpn', 'wireguard', 'lo0', 'pflog0');
+}
+
+/* Errors of a gateway (gw) or interface (if, if_ovpn) name */
+function vcm_name_errors($name, $kind) {
+	$e = array();
+	$max = ($kind === 'if_ovpn') ? 25 : VCM_NAME_MAX;
+	if ($name === '') {
+		return array(vcm_t('The name must not be empty.'));
+	}
+	if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name)) {
+		$e[] = vcm_t('%s: only letters, digits and underscore, not starting with a digit.', $name);
+	}
+	if (strlen($name) > $max) {
+		$e[] = vcm_t('%1$s is longer than %2$d characters.', $name, $max);
+	}
+	$reserved = array_merge(vcm_pf_reserved(), array_keys((array)config_get_path('interfaces', array())));
+	if (in_array(strtolower($name), array_map('strtolower', $reserved), true)) {
+		$e[] = vcm_t('%s is a reserved name.', $name);
+	}
+	return $e;
+}
+
+/*
+ * If "Default gateway IPv4" is automatic (empty), the gateway pfSense uses
+ * now: array('current' => name); else null.
+ */
+function vcm_default_gw_proposal() {
+	if ((string)config_get_path('gateways/defaultgw4', '') !== '') {
+		return null;
+	}
+	$gws = vcm_call('return_gateways_array');
+	foreach ((array)$gws as $name => $g) {
+		if (!empty($g['isdefaultgw']) && ($g['ipprotocol'] ?? 'inet') === 'inet') {
+			return array('current' => (string)($g['name'] ?? $name));
+		}
+	}
+	return null;
+}
