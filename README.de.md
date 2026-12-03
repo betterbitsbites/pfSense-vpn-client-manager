@@ -6,18 +6,29 @@ Tunnel, Interface, Gateway (mit Monitor-IP) und Outbound-NAT, inklusive
 sauberem Entfernen. English: [README.md](README.md). Konzept:
 [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Stand: Version 0.2.0 (Phase 2 von 8).** Das Paket lässt sich installieren,
+> **Stand: Version 0.3.0 (Phase 3 von 8).** Das Paket lässt sich installieren,
 > erscheint unter *VPN > VPN Client Manager* und verwaltet Anbieter, Einträge
-> (Accounts) und Einstellungen und importiert Anbieter-Dateien bis zu einer
-> editierbaren Vorschau. Das Anlegen der Tunnel folgt in der nächsten Phase ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
+> (Accounts) und Einstellungen, importiert Anbieter-Dateien und legt die
+> Tunnel nach einer Bestätigung an. Die Übersicht mit Status und Aktionen
+> folgt in der nächsten Phase ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## Was 0.2.0 enthält
+## Was 0.3.0 enthält
 
 - **Import** (Reiter *Import*): mehrere WireGuard- und OpenVPN-Dateien eines
   Eintrags auf einmal hochladen; die Vorschau zeigt Typ, Standort (aus dem
   Dateinamen), Gateway- und Interface-Namen nach Vorlage, Dubletten, VLANs für
-  die NAT-Regeln, Schlüssel-Gültigkeit und Hinweise. Alles ist editierbar.
-  Angelegt wird noch nichts.
+  die NAT-Regeln, Monitor-IP, Schlüssel-Gültigkeit und Hinweise. Alles ist
+  editierbar.
+- **Anlegen:** Nach einer Bestätigungsseite mit allen Änderungen legt das
+  Paket pro Server den WireGuard-Tunnel mit Peer bzw. den OpenVPN-Client an
+  (vorhandene CA wird wiederverwendet), weist das Interface zu und aktiviert
+  es, legt das Gateway an und pro gewähltem VLAN zwei Outbound-NAT-Regeln
+  (ISAKMP und allgemein, Source „<Interface> subnets“) an der richtigen
+  Stelle. Outbound-NAT wird bei Bedarf von automatisch auf hybrid umgestellt.
+  Ein erneuter Import derselben Dateien aktualisiert die Tunnel statt sie zu
+  verdoppeln.
+- WireGuard-Server mit derselben Tunnel-Adresse (ein Schlüssel pro Account,
+  z. B. Mullvad) werden alle angelegt, aber nur einer ist aktiv.
 
 - **Anbieter** mit Kürzel (z. B. `PRIV` für Privado) und optionalem
   Dateinamen-Muster für den Standort; **Einträge** darunter (z. B.

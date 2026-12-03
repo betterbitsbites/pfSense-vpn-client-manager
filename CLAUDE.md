@@ -23,7 +23,7 @@ Dieses Repo enthält ein pfSense-Paket, das noch gebaut werden muss. Die vollst�
 2. Implementierungsplan in Phasen schreiben, z. B.: Datenmodell + Paketgerüst → Import (Typ-/Standort-Erkennung, Vorschau) → Anlegen von Tunnel/Interface/Gateway/NAT → Übersicht + Aktionen + Schutzprüfungen → Monitoring-Pool → Soll/Ist-Erkennung → Zugangsdaten/Schlüssel → Leak-Check.
 3. Jede Phase so bauen, dass sie auf einer echten pfSense testbar ist.
 
-## Dateien (Stand 0.2.0)
+## Dateien (Stand 0.3.0)
 
 | Datei | Zweck |
 |---|---|
@@ -31,6 +31,9 @@ Dieses Repo enthält ein pfSense-Paket, das noch gebaut werden muss. Die vollst�
 | `files/usr/local/pkg/vpnclientmanager_i18n.inc` | `vcm_lang()`, `vcm_t()`, Reiter, deutsches Wörterbuch |
 | `files/usr/local/pkg/vpnclientmanager_locations.inc` | Eingebaute Standort-Kürzel, Ländernamen, eigene Kürzeltabelle |
 | `files/usr/local/pkg/vpnclientmanager_import.inc` | Import: Normalisieren, Typ-Erkennung, WireGuard-/OpenVPN-Parser, Standort aus Dateinamen, Namen/Dubletten/VLAN-/Gültigkeits-Vorbelegung, Stapel unter `/var/db/vcm_import` (0600, 24 h) |
+| `files/usr/local/pkg/vpnclientmanager_build.inc` | Sollzustand: WireGuard-Tunnel/Peer, OpenVPN-Client, CA/Zertifikat (Wiederverwendung), Interface, Gateway, freie Nummern, Namensprüfung, Vorschlag Standard-Gateway |
+| `files/usr/local/pkg/vpnclientmanager_nat.inc` | Outbound-NAT: Regeln wie pfSense-Automatik, Sortierschlüssel (auch für „NAT aufräumen“), Einfügen ohne Verhaltensänderung, Modus |
+| `files/usr/local/pkg/vpnclientmanager_apply.inc` | `vcm_call()`, Plan eines Imports (Änderungsliste + neue Config-Werte), Ausführen mit einem `write_config` und Reloads |
 | `files/usr/local/pkg/vpnclientmanager_providers.json` | Eingebaute Anbieterwerte (Format siehe Konzept) |
 | `files/usr/local/www/vpn_vcm_*.php` | Seiten (Übersicht, Import, Anbieter, Einstellungen) |
 | `files/usr/local/pkg/vpnclientmanager.xml`, `info.xml`, `priv.inc` | Paket-Metadaten, Menü, Privileg |
@@ -51,4 +54,4 @@ ONLY=pages tests/run.sh     # nur passende Tests
 tests/serve.sh              # Seiten mit Stubs auf http://127.0.0.1:8765/
 ```
 
-`tests/stubs/guiconfig.inc` bildet pfSense nach (Config, Form-Klassen, `pfSenseHeader`); `render_page()` in `tests/php/_boot.php` rendert eine Seite in einem eigenen Prozess mit GET/POST, Datei-Uploads und Config. Testdateien liegen in `tests/php/fixtures/` (erfundene Server, zufällige Schlüssel).
+`tests/stubs/guiconfig.inc` bildet pfSense nach (Config, Form-Klassen, `pfSenseHeader`, Reload-Funktionen, die nur ins `vcm_call_log` schreiben; env `FAIL_<fn>` lässt eine scheitern, `WG_RUNNING`, `DEFAULT_GW`); `render_page()` in `tests/php/_boot.php` rendert eine Seite in einem eigenen Prozess mit GET/POST, Datei-Uploads und Config. Testdateien liegen in `tests/php/fixtures/` (erfundene Server, zufällige Schlüssel).

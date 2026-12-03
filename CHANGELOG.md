@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.3.0 – 2026-12-03
+
+Phase 3: creating the tunnels.
+
+- "Create" in the import preview leads to a confirmation page that lists every
+  change (new, changed, removed, created disabled, NAT mode, default gateway);
+  nothing is written before "Create now". All changes are saved with one
+  write_config, then pfSense reloads WireGuard, OpenVPN, the interfaces,
+  gateways, routing and the filter. Parts that could not be reloaded are named
+  on the result page.
+- Per server: WireGuard tunnel and peer (address on the assigned interface,
+  gateway = own tunnel address, as in Netgate's recipe) or OpenVPN client
+  (further remotes, tun-mtu, tls-crypt-v2 and unknown directives as custom
+  options; existing CAs and certificates are reused), interface assigned and
+  enabled, gateway with the preview's monitor IP or without monitoring, and
+  per selected VLAN an ISAKMP and a general outbound NAT rule with source
+  "<interface> subnets", inserted at their sorted place without changing how
+  existing rules match.
+- Outbound NAT switches from automatic to hybrid when needed; "Default gateway
+  IPv4" can be fixed to the current gateway when it is automatic.
+- WireGuard servers with the same tunnel address: only one is active, the
+  others are created disabled (hint: one key per server at the provider for
+  parallel use).
+- Importing the same file again updates the tunnel (keys, endpoint, remotes,
+  VLANs) and keeps its names; dropped VLANs remove only the package's own NAT
+  rules.
+- Every object carries the marker `[VCM:t<N>]` in its description; the tunnel
+  records keep the IDs of all objects.
+
 ## 0.2.0 – 2026-12-03
 
 Phase 2: import up to the preview (nothing is created yet).
