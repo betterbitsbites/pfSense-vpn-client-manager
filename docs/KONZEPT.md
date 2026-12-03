@@ -140,6 +140,11 @@ Pro Hinweis zwei Aktionen:
 
 Die VLAN-Auswahl beim Import bietet „Alle auswählen“ / „Keine auswählen“.
 
+**Gleiche WireGuard-Tunnel-Adresse:** Manche Anbieter (z. B. Mullvad, NordVPN) vergeben pro Schlüssel eine Tunnel-Adresse, die für alle Server gilt; pfSense kann eine Adresse nur auf einem Interface gleichzeitig betreiben.
+
+- Beim Import werden alle Tunnel angelegt, aber pro Adresse nur einer aktiv; die übrigen werden deaktiviert angelegt. Das gilt auch gegenüber Tunneln, die schon auf der Box sind. Die Vorschau zeigt das und erklärt: Für parallelen Betrieb pro Server einen eigenen Schlüssel beim Anbieter erzeugen (z. B. weiteres „Gerät“ im Account).
+- Beim Aktivieren eines Tunnels (Einzel- oder Sammelaktion, auch in späteren Versionen jede Stelle, die einen Tunnel einschaltet) prüft das Tool, ob schon ein Tunnel mit derselben Adresse aktiv ist. Wenn ja, bietet es „Wechseln“ an: den anderen deaktivieren und diesen aktivieren, nach Bestätigung. Die Schutzprüfungen unten gelten dabei für den zu deaktivierenden Tunnel.
+
 **Schutzprüfungen vor Deaktivieren und Löschen:** Steckt das Gateway noch in einer Policy-Regel oder Gateway-Gruppe des Users, ist die Aktion gesperrt. Das Tool zeigt, wo das Gateway benutzt wird. Grund: Beim Deaktivieren eines Gateways in einer Policy-Regel kann der Verkehr ungeschützt über WAN gehen.
 
 ## NAT aufräumen
@@ -222,6 +227,10 @@ Geklärte Fragen (2026-12-02):
   ```
   `key_validity_days`: Tage; `0` = Schlüssel gilt nur pro Verbindung; `null` = unbegrenzt/unbekannt. `note` ist englisch (gettext/Übersetzung im Paket).
 - [x] **IPv6:** Version 1 nur IPv4. IPv6-Anteile (Adressen, IPv6-Endpoints, falls IPv4 vorhanden) werden weggelassen und in der Vorschau als Hinweis gezeigt; `AllowedIPs` bleibt unverändert. Der Leak-Check weist darauf hin, dass IPv6 nicht über den Tunnel läuft. Volle IPv6-Unterstützung ist für eine spätere Version vorgemerkt.
+- [x] **Standard-Gateway (2026-12-03):** Steht „Default gateway IPv4“ auf „Automatic“, bietet die Vorschau an, es fest auf das aktuell genutzte Gateway (bzw. die Gruppe) zu setzen; vorbelegt, ausgeführt erst mit „Anlegen“. Steht es schon fest, passiert nichts.
+- [x] **Monitoring bis zum Pool (2026-12-03):** Bis Phase 5 hat die Vorschau pro Server ein Feld „Monitor-IP“. Leer = Monitoring aus, das Gateway gilt als „nicht überwacht“.
+- [x] **Gleiche WireGuard-Adresse (2026-12-03):** alle anlegen, pro Adresse nur einer aktiv (siehe „Verwaltung & Übersicht“).
+- [x] **Aus den pfSense-Quellen (2026-12-03), auf der Box zu bestätigen:** Outbound-NAT-Regeln liegen in `nat/outbound/rule`; „<Interface> subnets“ als Source ist der Interface-Schlüssel in `source/network` (z. B. `opt3`); Übersetzung auf die Interface-Adresse ist `target` = `<if>ip`. Die automatischen Regeln von pfSense: ISAKMP = `dstport` 500 + `staticnatport`, allgemein = ohne Port. WireGuard nach Netgate-Rezept: Adresse /32 auf dem zugewiesenen Interface (nicht im Tunnel), Gateway-IP = eigene Tunnel-Adresse, Monitor-IP muss eine andere sein. OpenVPN-Client-Interfaces haben ein dynamisches Gateway; Interface-Beschreibungen von OpenVPN-Interfaces dürfen höchstens 25 Zeichen haben.
 - [x] **Leak-Check Version 2** (fehlende Absicherung per Button anlegen): vorgemerkt, nicht Teil des aktuellen Plans. Die Datenstrukturen des Leak-Checks bleiben so, dass v2 ohne Umbau ergänzt werden kann.
 
 ## Quellen
