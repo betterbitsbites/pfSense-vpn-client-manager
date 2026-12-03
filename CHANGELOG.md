@@ -12,8 +12,10 @@ Phase 3: creating the tunnels.
   on the result page.
 - Per server: WireGuard tunnel and peer (address on the assigned interface,
   gateway = own tunnel address, as in Netgate's recipe) or OpenVPN client
-  (further remotes, tun-mtu, tls-crypt-v2 and unknown directives as custom
-  options; existing CAs and certificates are reused), interface assigned and
+  (further remotes, tun-mtu, tls-crypt-v2 and known safe options such as
+  mssfix or verify-x509-name as custom options – directives that could run
+  programs or touch files are dropped with a warning; existing CAs and
+  certificates are reused), interface assigned and
   enabled, gateway with the preview's monitor IP or without monitoring, and
   per selected VLAN an ISAKMP and a general outbound NAT rule with source
   "<interface> subnets", inserted at their sorted place without changing how
@@ -26,6 +28,9 @@ Phase 3: creating the tunnels.
 - Importing the same file again updates the tunnel (keys, endpoint, remotes,
   VLANs) and keeps its names; dropped VLANs remove only the package's own NAT
   rules.
+- Updates touch only objects that still belong to the tunnel; names are
+  checked against the box again when creating. Without the WireGuard package,
+  WireGuard files are blocked with a hint.
 - Every object carries the marker `[VCM:t<N>]` in its description; the tunnel
   records keep the IDs of all objects.
 
