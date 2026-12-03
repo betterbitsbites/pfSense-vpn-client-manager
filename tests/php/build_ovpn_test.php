@@ -25,13 +25,13 @@ check(!isset(vcm_build_ovpn_client($p2, $entry, 3, 'ca1', '', 'x', true)['auth_u
 // tcp, tls-auth direction, compression, mtu
 $p3 = vcm_parse_ovpn(file_get_contents("$F/ext-ca.ovpn"), array('ca.crt' => file_get_contents("$F/ca.crt")));
 $c3 = vcm_build_ovpn_client($p3, $entry, 4, 'ca1', '', 'x', true);
-check($c3['protocol'] === 'TCP4' && $c3['server_port'] === '443' && $c3['tls_type'] === 'auth', 'tcp and tls-auth');
+check($c3['protocol'] === 'TCP4' && $c3['server_port'] === '443' && $c3['tls_type'] === 'auth' && $c3['tlsauth_keydir'] === '1', 'tcp and tls-auth with key-direction 1');
 $p4 = $p; $p4['compress'] = 'lz4-v2'; $p4['tun_mtu'] = '1400'; $p4['tls'] = array('mode' => 'auth', 'key' => 'K', 'direction' => '1');
 $c4 = vcm_build_ovpn_client($p4, $entry, 3, 'ca1', '', 'x', true);
 check($c4['compression'] === 'lz4-v2' && $c4['allow_compression'] === 'asym' && $c4['tlsauth_keydir'] === '1', 'compression and key direction');
 check(in_array('tun-mtu 1400', explode(";", $c4["custom_options"]), true), 'tun-mtu as custom option');
 $p5 = $p; $p5['compress'] = 'lzo no';
-check(vcm_build_ovpn_client($p5, $entry, 3, 'ca1', '', 'x', true)['compression'] === 'none', 'comp-lzo no');
+check(vcm_build_ovpn_client($p5, $entry, 3, 'ca1', '', 'x', true)['compression'] === 'no', 'comp-lzo no');
 $p6 = $p; $p6['tls'] = array('mode' => 'crypt-v2', 'key' => "-----BEGIN OpenVPN tls-crypt-v2 client key-----\nAAA\n-----END OpenVPN tls-crypt-v2 client key-----", 'direction' => '');
 $c6 = vcm_build_ovpn_client($p6, $entry, 3, 'ca1', '', 'x', true);
 check(!isset($c6['tls']) && strpos($c6['custom_options'], "<tls-crypt-v2>;-----BEGIN OpenVPN tls-crypt-v2") !== false, 'tls-crypt-v2 inline in custom options');

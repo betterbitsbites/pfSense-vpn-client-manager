@@ -41,6 +41,11 @@ function vcm_active_address_users($ip) {
 	return $out;
 }
 
+/* WireGuard package installed (its functions are loaded) */
+function vcm_wg_available() {
+	return function_exists('wg_resync') && function_exists('wg_tunnel_sync');
+}
+
 /* Index of the config item in list $list whose field $f equals $v, or null */
 function vcm_list_index($list, $f, $v) {
 	foreach ($list as $i => $o) {
@@ -49,6 +54,49 @@ function vcm_list_index($list, $f, $v) {
 		}
 	}
 	return null;
+}
+
+/*
+ * Reasons why tunnel $t (update) may not be touched: its objects were changed
+ * outside the package and may now belong to something else.
+ */
+function vcm_tunnel_ownership_errors($t, $wgt, $ovc, $gws) {
+	$err = array();
+	$tid = $t['id'];
+	$foreign = function ($what) use (&$err, $t) {
+		$err[] = vcm_t('%1$s: %2$s no longer belongs to this tunnel (changed outside the package). Import the file as a new tunnel instead.', $t['gw_name'], $what);
+	};
+	$wg = ($t['type'] === 'wg');
+	$realif = $wg ? (string)($t['wg_name'] ?? '') : 'ovpnc' . ($t['ovpn_vpnid'] ?? '');
+	$if = config_get_path("interfaces/{$t['if_key']}");
+	if (is_array($if) && ($if['if'] ?? '') !== $realif) {
+		$foreign(vcm_t('interface %s', $t['if_key']));
+	}
+	if ($wg) {
+		$i = vcm_list_index($wgt, 'name', $t['wg_name'] ?? '');
+		if ($i !== null && vcm_marker_parse((string)($wgt[$i]['descr'] ?? '')) !== $tid) {
+			$foreign(vcm_t('WireGuard tunnel %s', $t['wg_name']));
+		}
+	} else {
+		$i = vcm_list_index($ovc, 'vpnid', $t['ovpn_vpnid'] ?? '');
+		if ($i !== null && vcm_marker_parse((string)($ovc[$i]['description'] ?? '')) !== $tid) {
+			$foreign(vcm_t('OpenVPN client %s', $t['ovpn_vpnid']));
+		}
+	}
+	$i = vcm_list_index($gws, 'name', $t['gw_name']);
+	if ($i !== null && (vcm_marker_parse((string)($gws[$i]['descr'] ?? '')) !== $tid || ($gws[$i]['interface'] ?? '') !== $t['if_key'])) {
+		$foreign(vcm_t('gateway %s', $t['gw_name']));
+	}
+	return $err;
+}
+
+/* Interface descriptions in use (upper case) */
+function vcm_interface_descrs() {
+	$out = array();
+	foreach ((array)config_get_path('interfaces', array()) as $k => $i) {
+		$out[strtoupper((string)($i['descr'] ?? $k))] = $k;
+	}
+	return $out;
 }
 
 /*
@@ -111,6 +159,24 @@ function vcm_batch_plan($b) {
 	$ports = vcm_wg_listenports();
 	$tnum = (int)config_get_path(VCM_CFG . '/counters/t', 0);
 	$active_addr = array();
+	$if_descrs = vcm_interface_descrs();
+
+	/* the box may have changed since the preview was saved */
+	foreach ($rows as $r) {
+		if ($r['upd'] !== null) {
+			$plan['errors'] = array_merge($plan['errors'], vcm_tunnel_ownership_errors($r['upd'], $wgt, $ovc, $gws));
+			continue;
+		}
+		if (vcm_list_index($gws, 'name', $r['gw_name']) !== null) {
+			$plan['errors'][] = vcm_t('Gateway name %s is already in use. Go back to the preview and choose another name.', $r['gw_name']);
+		}
+		if (isset($if_descrs[strtoupper($r['if_name'])])) {
+			$plan['errors'][] = vcm_t('Interface name %s is already in use. Go back to the preview and choose another name.', $r['if_name']);
+		}
+	}
+	if ($plan['errors']) {
+		return $plan;
+	}
 
 	foreach ($rows as $r) {
 		$f = $b['files'][$r['file']];
@@ -161,7 +227,7 @@ function vcm_batch_plan($b) {
 				$wgt[] = $tun;
 			}
 			$peer = vcm_build_wg_peer($p, $name, $descr);
-			$pi = vcm_list_index($wgp, 'tun', $name);
+			$pi = $u ? vcm_list_index($wgp, 'tun', $name) : null;
 			if ($pi !== null) {
 				$wgp[$pi] = $peer;
 			} else {
@@ -224,8 +290,11 @@ function vcm_batch_plan($b) {
 		$gi = vcm_list_index($gws, 'name', $label);
 		$gw_enabled = ($u && $gi !== null) ? !isset($gws[$gi]['disabled']) : $enabled;
 		$gw = vcm_build_gateway($f['type'], $ifk, $label, $ip, $t['monitor'], $descr, $gw_enabled);
-		if ($gi !== null) {
-			$gws[$gi] = $gw;
+		if ($u && $gi !== null) {
+			/* keep the user's tuning (thresholds, weight, …); own fields are set anew */
+			$old = $gws[$gi];
+			unset($old['monitor'], $old['monitor_disable'], $old['disabled']);
+			$gws[$gi] = array_merge($old, $gw);
 		} else {
 			$gws[] = $gw;
 		}
@@ -374,13 +443,11 @@ function vcm_batch_execute($b) {
 		vcm_reload_step($err, 'openvpn_resync', 'client', $c);
 	}
 	foreach ($plan['reload']['if'] as $ifk) {
-		vcm_reload_step($err, 'interface_configure', $ifk, true);
+		vcm_reload_step($err, 'interface_configure', $ifk, false);
 	}
 	vcm_reload_step($err, 'setup_gateways_monitor');
 	vcm_reload_step($err, 'system_routing_configure');
 	vcm_reload_step($err, 'filter_configure');
-	if ($plan['reload']['ovpn']) {
-		vcm_reload_step($err, 'services_unbound_configure', false);
-	}
+	vcm_reload_step($err, 'services_unbound_configure', false);
 	return $res;
 }

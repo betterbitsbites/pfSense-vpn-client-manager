@@ -9,9 +9,9 @@ check($order === array('wan', 'lan', 'opt1', 'opt2', 'opt5', 'opt6'), 'interface
 // rules_like_automatic
 list($isa, $gen) = vcm_nat_rules_for('opt1', 'opt5', '[VCM:t1]', 'IOT');
 check($isa === array('interface' => 'opt5', 'source' => array('network' => 'opt1'), 'destination' => array('any' => ''),
-	'dstport' => '500', 'target' => 'opt5ip', 'staticnatport' => '', 'descr' => '[VCM:t1] ISAKMP IOT'), 'isakmp rule');
+	'ipprotocol' => 'inet', 'dstport' => '500', 'target' => 'opt5ip', 'staticnatport' => '', 'descr' => '[VCM:t1] ISAKMP IOT'), 'isakmp rule');
 check($gen === array('interface' => 'opt5', 'source' => array('network' => 'opt1'), 'destination' => array('any' => ''),
-	'target' => 'opt5ip', 'descr' => '[VCM:t1] IOT'), 'general rule');
+	'ipprotocol' => 'inet', 'target' => 'opt5ip', 'descr' => '[VCM:t1] IOT'), 'general rule');
 
 // sort_key_order
 check(vcm_nat_sort_key($isa, $order) === array(2, 0, 4), 'sort key isakmp');

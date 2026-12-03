@@ -29,7 +29,7 @@ function vcm_interface_subnets() {
 
 /* The two rules pfSense creates automatically, for source "<src_if> subnets" to $vpn_if */
 function vcm_nat_rules_for($src_if, $vpn_if, $marker, $label) {
-	$base = array('interface' => $vpn_if, 'source' => array('network' => $src_if), 'destination' => array('any' => ''));
+	$base = array('interface' => $vpn_if, 'source' => array('network' => $src_if), 'destination' => array('any' => ''), 'ipprotocol' => 'inet');
 	return array(
 		$base + array('dstport' => '500', 'target' => "{$vpn_if}ip", 'staticnatport' => '', 'descr' => "{$marker} ISAKMP {$label}"),
 		$base + array('target' => "{$vpn_if}ip", 'descr' => "{$marker} {$label}"),

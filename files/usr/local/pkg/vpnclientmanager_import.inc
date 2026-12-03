@@ -243,6 +243,14 @@ function vcm_parse_ovpn($text, $aux = array()) {
 	$silent = array('client', 'pull', 'tls-client', 'nobind', 'persist-key', 'persist-tun', 'resolv-retry');
 	$ignored = array('verb', 'mute', 'script-security', 'up', 'down', 'block-outside-dns', 'route-method',
 		'route-delay', 'setenv', 'redirect-gateway', 'dhcp-option', 'register-dns');
+	/* only these further directives go to the custom options: they cannot run
+	   programs or touch files (pfSense runs OpenVPN with script-security 3) */
+	$safe = array('mssfix', 'fragment', 'reneg-sec', 'reneg-bytes', 'reneg-pkts', 'ping', 'ping-restart', 'ping-exit',
+		'ping-timer-rem', 'keepalive', 'remote-random', 'remote-random-hostname', 'verify-x509-name', 'tls-cipher',
+		'tls-ciphersuites', 'tls-version-min', 'tls-version-max', 'tls-groups', 'ecdh-curve', 'auth-nocache',
+		'auth-retry', 'connect-retry', 'connect-retry-max', 'connect-timeout', 'server-poll-timeout', 'hand-window',
+		'tran-window', 'explicit-exit-notify', 'sndbuf', 'rcvbuf', 'txqueuelen', 'mute-replay-warnings',
+		'replay-window', 'remote-cert-ku', 'remote-cert-eku', 'ns-cert-type', 'float');
 	$blocks = array();
 	$lines = array();
 	$in = null;
@@ -350,6 +358,10 @@ function vcm_parse_ovpn($text, $aux = array()) {
 					$w .= ' ' . vcm_t('Routing through the tunnel is set by your policy rules.');
 				}
 				$r['warnings'][] = $w;
+				break;
+			}
+			if (!in_array($d, $safe, true) || strpbrk($t, ';`$|<>') !== false) {
+				$r['warnings'][] = vcm_t('Directive %s is not taken over: only known safe options are passed to OpenVPN.', $d);
 				break;
 			}
 			$r['custom'][] = $t;
@@ -1042,6 +1054,9 @@ function vcm_batch_errors($b) {
 		$any = true;
 		foreach ($r['errors'] as $x) {
 			$e[] = $x;
+		}
+		if (($b['files'][$r['file']]['type'] ?? '') === 'wg' && !vcm_wg_available()) {
+			$e[] = vcm_t('%s: the WireGuard package is not installed (System > Package Manager). Install it or leave out the WireGuard files.', $b['files'][$r['file']]['name']);
 		}
 		$f = $b['files'][$r['file']];
 		$upd = ($r['dup_action'] === 'update' && $r['dup_tunnel'] !== '') ? vcm_tunnel($r['dup_tunnel']) : null;

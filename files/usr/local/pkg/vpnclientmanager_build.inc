@@ -171,8 +171,12 @@ function vcm_ovpn_compression($c) {
 	if ($c === '') {
 		return array('no', '');
 	}
-	if ($c === 'compress' || $c === 'lzo no') {
-		return array('no', 'none');
+	/* keep the framing byte the server expects, compress nothing */
+	if ($c === 'lzo no') {
+		return array('asym', 'no');
+	}
+	if ($c === 'compress') {
+		return array('asym', 'none');
 	}
 	if (strpos($c, 'lzo') === 0) {
 		return array('asym', 'lzo');
@@ -214,7 +218,7 @@ function vcm_build_ovpn_client($parsed, $entry, $vpnid, $caref, $certref, $descr
 		'caref' => $caref,
 		'certref' => $certref,
 		'crlref' => '',
-		'digest' => ($parsed['auth'] ?? '') !== '' ? strtoupper($parsed['auth']) : 'SHA256',
+		'digest' => ($parsed['auth'] ?? '') !== '' ? strtoupper($parsed['auth']) : 'SHA1',
 		'data_ciphers' => implode(',', $ciphers),
 		'data_ciphers_fallback' => ($parsed['cipher'] ?? '') !== '' ? $parsed['cipher'] : 'AES-256-CBC',
 		'allow_compression' => $allow,
@@ -229,7 +233,8 @@ function vcm_build_ovpn_client($parsed, $entry, $vpnid, $caref, $certref, $descr
 	if ($tls['mode'] === 'auth' || $tls['mode'] === 'crypt') {
 		$c['tls'] = base64_encode($tls['key']);
 		$c['tls_type'] = $tls['mode'];
-		$c['tlsauth_keydir'] = ($tls['direction'] !== '') ? (string)$tls['direction'] : 'default';
+		/* tls-auth without direction uses the key in both directions (pfSense: 2) */
+		$c['tlsauth_keydir'] = ($tls['direction'] !== '') ? (string)$tls['direction'] : (($tls['mode'] === 'auth') ? '2' : 'default');
 	} elseif ($tls['mode'] === 'crypt-v2') {
 		$custom[] = '<tls-crypt-v2>';
 		foreach (explode("\n", vcm_pem_normalize($tls['key'])) as $l) {

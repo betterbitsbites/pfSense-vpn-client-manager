@@ -175,6 +175,9 @@ class Form {
 foreach (array('wg_resync', 'wg_tunnel_sync', 'wg_service_fpm_restart', 'openvpn_resync', 'interface_configure',
 	'setup_gateways_monitor', 'system_routing_configure', 'filter_configure', 'mark_subsystem_dirty', 'send_event',
 	'services_unbound_configure', 'clear_subsystem_dirty') as $__fn) {
+	if (getenv('NO_WG') && strpos($__fn, 'wg_') === 0) {
+		continue;
+	}
 	if (!function_exists($__fn)) {
 		eval("function {$__fn}(...\$a) { \$GLOBALS['vcm_call_log'][] = '{$__fn}(' . json_encode(\$a) . ')'; if (getenv('FAIL_{$__fn}')) { throw new Exception('{$__fn} failed'); } return true; }");
 	}
