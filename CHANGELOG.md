@@ -24,8 +24,12 @@ Phase 2: import up to the preview (nothing is created yet).
   very short lifetimes, note when all WireGuard files share one key.
 - Preview: "select all" for servers and VLANs; the country is shown next to
   the city instead of as its own input (only the city code is edited).
+- The import page shows PHP's limit of files per upload and warns when it
+  was reached. Domain parts in file names (`de1012.nordvpn.com.udp.ovpn`) are
+  not read as a city; unknown city words are marked as a guess to check.
 - The upload is kept under `/var/db/vcm_import` (mode 0600, removed after
-  24 h or on cancel), not in config.xml; private keys never appear in the page.
+  24 h, on cancel or when the package is removed), not in config.xml; private
+  keys never appear in the page.
 
 ## 0.1.0 – 2026-12-02
 
