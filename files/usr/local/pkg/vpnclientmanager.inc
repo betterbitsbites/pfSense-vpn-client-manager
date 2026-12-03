@@ -11,6 +11,7 @@
 require_once('/usr/local/pkg/vpnclientmanager_i18n.inc');
 require_once('/usr/local/pkg/vpnclientmanager_locations.inc');
 require_once('/usr/local/pkg/vpnclientmanager_import.inc');
+require_once('/usr/local/pkg/vpnclientmanager_apply.inc');
 
 const VCM_VERSION = '0.2.0';
 const VCM_CFG = 'installedpackages/vpnclientmanager';
@@ -559,6 +560,43 @@ function vcm_entry_delete($id) {
 
 function vcm_tunnels() {
 	return vcm_list_get('tunnels');
+}
+
+function vcm_tunnel($id) {
+	foreach (vcm_tunnels() as $t) {
+		if (($t['id'] ?? '') === $id) {
+			return $t;
+		}
+	}
+	return null;
+}
+
+/* Stores a tunnel record (new id t<N> when empty); no write_config. Returns the id. */
+function vcm_tunnel_save($t) {
+	$rows = vcm_tunnels();
+	$id = (string)($t['id'] ?? '');
+	foreach ($rows as $i => $o) {
+		if ($id !== '' && ($o['id'] ?? '') === $id) {
+			$rows[$i] = $t;
+			vcm_list_set('tunnels', $rows);
+			return $id;
+		}
+	}
+	$t['id'] = $id = ($id !== '') ? $id : vcm_next_id('t');
+	$rows[] = $t;
+	vcm_list_set('tunnels', $rows);
+	return $id;
+}
+
+/* Tunnel owning an object: kind gw (gateway name), if (interface key), wg (tun_wgN), vpnid */
+function vcm_tunnel_by_object($kind, $value) {
+	$field = array('gw' => 'gw_name', 'if' => 'if_key', 'wg' => 'wg_name', 'vpnid' => 'ovpn_vpnid')[$kind] ?? '';
+	foreach (vcm_tunnels() as $t) {
+		if ($field !== '' && strcasecmp((string)($t[$field] ?? ''), (string)$value) === 0 && (string)$value !== '') {
+			return $t;
+		}
+	}
+	return null;
 }
 
 /* ---------- package install / deinstall ---------- */

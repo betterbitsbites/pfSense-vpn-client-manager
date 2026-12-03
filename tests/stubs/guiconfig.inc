@@ -170,3 +170,13 @@ class Form {
 		return "<form method=\"post\"" . ($this->multipart ? ' enctype="multipart/form-data"' : '') . ">\n" . implode('', array_map('strval', $this->globals)) . implode('', array_map('strval', $this->sections)) . ($this->submit ? (string)$this->submit : '') . "</form>\n";
 	}
 }
+
+/* pfSense reload functions: only logged (tests) */
+foreach (array('wg_resync', 'wg_tunnel_sync', 'wg_service_fpm_restart', 'openvpn_resync', 'interface_configure',
+	'setup_gateways_monitor', 'system_routing_configure', 'filter_configure', 'mark_subsystem_dirty', 'send_event',
+	'services_unbound_configure', 'clear_subsystem_dirty') as $__fn) {
+	if (!function_exists($__fn)) {
+		eval("function {$__fn}(...\$a) { \$GLOBALS['vcm_call_log'][] = '{$__fn}(' . json_encode(\$a) . ')'; if (getenv('FAIL_{$__fn}')) { throw new Exception('{$__fn} failed'); } return true; }");
+	}
+}
+function wg_is_service_running() { $GLOBALS['vcm_call_log'][] = 'wg_is_service_running([])'; return (bool)getenv('WG_RUNNING'); }
