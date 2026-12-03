@@ -3,7 +3,7 @@
  * vpn_vcm_import.php
  *
  * VPN Client Manager: upload WireGuard/OpenVPN files of a provider entry and
- * review them in a preview. Creating the tunnels follows in version 0.3.0.
+ * review them in a preview, confirm the list of changes and create the tunnels.
  * Licensed under the Apache License, Version 2.0
  */
 ##|+PRIV
@@ -62,6 +62,15 @@ if (isset($_POST['upload'])) {
 } elseif ($batch !== null && isset($_POST['refresh'])) {
 	vcm_batch_save(vcm_batch_apply_post($batch, $_POST));
 	vcm_redirect('vpn_vcm_import.php?batch=' . $batch['id']);
+} elseif ($batch !== null && isset($_POST['create'])) {
+	$batch = vcm_batch_apply_post($batch, $_POST);
+	vcm_batch_save($batch);
+	vcm_redirect('vpn_vcm_import.php?batch=' . $batch['id'] . (vcm_batch_errors($batch) ? '' : '&confirm=1'));
+} elseif ($batch !== null && isset($_POST['execute'])) {
+	$result = vcm_batch_execute($batch);
+	if (!$result['ok']) {
+		$input_errors = $result['errors'];
+	}
 } elseif (isset($_POST['cancel'])) {
 	vcm_batch_delete($batch_id);
 	vcm_redirect('vpn_vcm_import.php');
@@ -76,6 +85,70 @@ vcm_tabs('import');
 $h = function ($s) {
 	return htmlspecialchars((string)$s);
 };
+
+/* ---------- result ---------- */
+
+if (isset($result) && $result['ok']) {
+	print_info_box(htmlspecialchars(vcm_t('%d tunnels were created or updated.', count($result['tunnels']))), 'success', false);
+	if ($result['reload_errors']) {
+		print_info_box(vcm_t('The configuration was saved, but these parts could not be reloaded. Check them or reboot:') .
+			'<ul><li>' . implode('</li><li>', array_map($h, $result['reload_errors'])) . '</li></ul>', 'warning', false);
+	}
+	print('<ul>');
+	foreach ($result['tunnels'] as $tid) {
+		$t = vcm_tunnel($tid);
+		print('<li>' . $h($t['gw_name'] . ' – ' . $t['descr']) . '</li>');
+	}
+	print('</ul><nav class="action-buttons"><a href="vpn_vcm_overview.php" class="btn btn-primary">' . vcm_t('Overview') .
+		'</a> <a href="vpn_vcm_import.php" class="btn btn-default">' . vcm_t('Import more files') . '</a></nav>');
+	include('foot.inc');
+	exit;
+}
+
+/* ---------- confirmation ---------- */
+
+if ($batch !== null && isset($_GET['confirm'])) {
+	$plan = vcm_batch_plan($batch);
+	if ($plan['errors']) {
+		print_info_box(vcm_t('Before the tunnels can be created:') . '<ul><li>' . implode('</li><li>', array_map($h, $plan['errors'])) . '</li></ul>', 'warning', false);
+		print('<a href="vpn_vcm_import.php?batch=' . $h($batch['id']) . '" class="btn btn-default">' . vcm_t('Back to the preview') . '</a>');
+		include('foot.inc');
+		exit;
+	}
+	$kinds = array('nat_mode' => vcm_t('Outbound NAT'), 'default_gw' => vcm_t('Routing'), 'wg_tunnel' => vcm_t('WireGuard tunnel'),
+		'wg_peer' => vcm_t('WireGuard peer'), 'ovpn_client' => vcm_t('OpenVPN client'), 'ca' => vcm_t('Certificate authority'),
+		'cert' => vcm_t('Certificate'), 'interface' => vcm_t('Interface'), 'gateway' => vcm_t('Gateway'),
+		'nat_rule' => vcm_t('Outbound NAT rule'), 'tunnel' => vcm_t('Tunnel'), 'entry' => vcm_t('Entry'));
+	$actions = array('new' => vcm_t('new'), 'update' => vcm_t('change'), 'remove' => vcm_t('remove'),
+		'disable' => vcm_t('created disabled'), 'set' => vcm_t('change'));
+?>
+<form method="post" action="vpn_vcm_import.php?batch=<?=$h($batch['id'])?>&amp;confirm=1">
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Confirm: these changes will be made')?></h2></div>
+	<div class="panel-body table-responsive">
+		<table class="table table-striped table-condensed">
+			<thead><tr><th><?=vcm_t('Object')?></th><th><?=vcm_t('Action')?></th><th><?=vcm_t('Name')?></th><th><?=vcm_t('Details')?></th></tr></thead>
+			<tbody>
+<?php foreach ($plan['changes'] as $c): ?>
+				<tr<?=in_array($c['action'], array('remove', 'disable', 'set'), true) ? ' class="warning"' : ''?>>
+					<td><?=$h($kinds[$c['kind']] ?? $c['kind'])?></td><td><?=$h($actions[$c['action']] ?? $c['action'])?></td>
+					<td><?=$h($c['label'])?></td><td><?=$h($c['detail'])?></td>
+				</tr>
+<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="help-block"><?=vcm_t('Everything is saved in one step and then reloaded. Make a backup first (Diagnostics > Backup & Restore) if you are unsure.')?></p>
+	</div>
+</div>
+<nav class="action-buttons">
+	<button type="submit" name="execute" value="1" class="btn btn-success"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Create now')?></button>
+	<a href="vpn_vcm_import.php?batch=<?=$h($batch['id'])?>" class="btn btn-default"><i class="fa-solid fa-arrow-left icon-embed-btn"></i><?=vcm_t('Back to the preview')?></a>
+</nav>
+</form>
+<?php
+	include('foot.inc');
+	exit;
+}
 
 /* ---------- step 1: entry and files ---------- */
 
@@ -153,7 +226,7 @@ if ($notes) {
 				<th><input type="checkbox" id="vcm-include-all" title="<?=vcm_t('Select all / none')?>"> <?=vcm_t('Import')?></th><th><?=vcm_t('Type')?></th><th><?=vcm_t('File')?></th>
 				<th><?=vcm_t('City code')?></th><th><?=vcm_t('City')?></th>
 				<th><?=vcm_t('Description')?></th><th><?=vcm_t('Gateway name')?></th><th><?=vcm_t('Interface name')?></th>
-				<th><?=vcm_t('Already imported')?></th>
+				<th><?=vcm_t('Monitor IP')?></th><th><?=vcm_t('Already imported')?></th>
 <?php if ($per_tunnel): ?>
 				<th><?=vcm_t('VLANs')?></th>
 <?php endif; ?>
@@ -174,6 +247,7 @@ if ($notes) {
 					<td><input class="form-control input-sm" name="descr[<?=$i?>]" value="<?=$h($r['descr'])?>"></td>
 					<td><input class="form-control input-sm" name="gw_name[<?=$i?>]" value="<?=$h($r['gw_name'])?>"></td>
 					<td><input class="form-control input-sm" name="if_name[<?=$i?>]" value="<?=$h($r['if_name'])?>"></td>
+					<td><input class="form-control input-sm" size="12" name="monitor[<?=$i?>]" value="<?=$h($r['monitor'] ?? '')?>" placeholder="<?=vcm_t('not monitored')?>"></td>
 					<td>
 <?php if ($r['dup_tunnel'] !== ''): ?>
 						<select class="form-control input-sm" name="dup_action[<?=$i?>]">
@@ -227,6 +301,18 @@ if ($notes) {
 	</div>
 </div>
 
+<?php $dgw = vcm_default_gw_proposal(); if ($dgw !== null): ?>
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Default gateway')?></h2></div>
+	<div class="panel-body">
+		<input type="hidden" name="default_gw_shown" value="1">
+		<label class="checkbox-inline"><input type="checkbox" name="set_default_gw" value="yes"<?=!empty($opt['set_default_gw']) ? ' checked' : ''?>>
+			<?=$h(vcm_t('Set "Default gateway IPv4" from automatic to %s', $dgw['current']))?></label>
+		<p class="help-block"><?=vcm_t('With "automatic", pfSense may pick a VPN gateway as default, and the traffic of the firewall itself would go through the VPN.')?></p>
+	</div>
+</div>
+<?php endif; ?>
+
 <div class="panel panel-default">
 	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Key validity')?></h2></div>
 	<div class="panel-body">
@@ -239,14 +325,24 @@ if ($notes) {
 $errors = vcm_batch_errors($batch);
 if ($errors) {
 	print_info_box(vcm_t('Before the tunnels can be created:') . '<ul><li>' . implode('</li><li>', array_map($h, $errors)) . '</li></ul>', 'warning', false);
+} else {
+	$announce = array();
+	foreach (vcm_batch_plan($batch)['changes'] as $c) {
+		if ($c['kind'] === 'nat_mode' || $c['action'] === 'disable') {
+			$announce[] = $c['label'] . ': ' . $c['detail'];
+		}
+	}
+	if ($announce) {
+		print_info_box('<ul><li>' . implode('</li><li>', array_map($h, $announce)) . '</li></ul>', 'info', false);
+	}
 }
 ?>
 <nav class="action-buttons">
 	<button type="submit" name="refresh" value="1" class="btn btn-primary"><i class="fa-solid fa-arrows-rotate icon-embed-btn"></i><?=vcm_t('Update preview')?></button>
-	<button type="submit" name="create" value="1" class="btn btn-success" disabled title="<?=vcm_t('Creating tunnels follows in version 0.3.0.')?>"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Create')?></button>
+	<button type="submit" name="create" value="1" class="btn btn-success"<?=$errors ? ' disabled' : ''?>><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Create')?></button>
 	<button type="submit" name="cancel" value="1" class="btn btn-danger"><i class="fa-solid fa-xmark icon-embed-btn"></i><?=vcm_t('Cancel import')?></button>
 </nav>
-<p class="help-block"><?=vcm_t('Creating tunnels follows in version 0.3.0.')?></p>
+<p class="help-block"><?=vcm_t('"Create" saves your inputs and shows the list of changes; nothing is changed before you confirm it.')?></p>
 </form>
 <script>
 //<![CDATA[
