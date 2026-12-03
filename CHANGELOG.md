@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.3 – 2026-12-04
+
+- "Upload and preview" and the "Save" buttons of providers and entries are
+  coloured like pfSense's own buttons; before they looked disabled.
+- Confirmed on a real box (pfSense 2.9.1): the outbound NAT rules are stored
+  and shown as "<interface> subnets" → "<interface> address", in the right
+  place.
+
 ## 0.3.2 – 2026-12-04
 
 - Preview: notes about OpenVPN directives are combined into one line per

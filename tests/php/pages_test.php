@@ -63,3 +63,8 @@ $o = render_page('vpn_vcm_providers.php', array('save_provider' => 'Save', 'name
 check(strpos($o, 'WRITE_CONFIG:') !== false && strpos($o, 'Providers and entries') !== false && strpos($o, 'New provider') === false, 'list shown after saving a provider');
 $o = render_page('vpn_vcm_providers.php', array('save_entry' => 'Save', 'provider' => 'p1', 'suffix' => 'Two', 'warn_mode' => 'off'), array('act' => 'entry', 'provider' => 'p1'), $cfg);
 check(strpos($o, 'WRITE_CONFIG:') !== false && strpos($o, 'Providers and entries') !== false && strpos($o, 'New entry') === false, 'list shown after saving an entry');
+// 0.3.3: save buttons coloured like pfSense's own buttons
+$o = render_page('vpn_vcm_providers.php', array(), array('act' => 'entry', 'id' => 'e1'), $cfg);
+check(preg_match('/<button class="btn [^"]*btn-primary[^"]*" name="save_entry"/', $o) === 1, 'save entry button is btn-primary');
+$o = render_page('vpn_vcm_providers.php', array(), array('act' => 'provider', 'id' => 'p1'), $cfg);
+check(preg_match('/<button class="btn [^"]*btn-primary[^"]*" name="save_provider"/', $o) === 1, 'save provider button is btn-primary');

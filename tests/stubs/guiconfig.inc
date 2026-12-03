@@ -91,9 +91,9 @@ function is_URL($u) { return filter_var($u, FILTER_VALIDATE_URL) !== false; }
 
 /* Minimal pfSense form classes: print name, label and value as HTML */
 class Form_Element {
-	public $name; public $label; public $value; public $help = '';
+	public $name; public $label; public $value; public $help = ''; public $classes = array();
 	function setHelp($h, ...$a) { $this->help = $h; return $this; }
-	function addClass(...$c) { return $this; }
+	function addClass(...$c) { $this->classes = array_merge($this->classes, $c); return $this; }
 	function setAttribute($a, $v = null) { return $this; }
 	function setWidth($w) { return $this; }
 	function setPlaceholder($p) { return $this; }
@@ -148,7 +148,7 @@ class Form_StaticText extends Form_Element {
 }
 class Form_Button extends Form_Element {
 	function __construct($name, $title, $link = null, $icon = null) { $this->name = $name; $this->value = $title; }
-	function __toString() { return '<button name="' . $this->h($this->name) . '" value="' . $this->h($this->value) . '">' . $this->h($this->value) . "</button>\n"; }
+	function __toString() { return '<button class="btn ' . $this->h(implode(' ', $this->classes)) . '" name="' . $this->h($this->name) . '" value="' . $this->h($this->value) . '">' . $this->h($this->value) . "</button>\n"; }
 }
 class Form_Section {
 	public $title; public $items = array();

@@ -95,3 +95,6 @@ check(strpos($o, 'name="country[') === false && strpos($o, 'Frankfurt (DE)') !==
 // 0.3.2: notes column and city code get a minimum width
 check(preg_match('/<td[^>]*min-width: ?16em[^>]*>\s*(<div|<\/td)/', $o) === 1 || strpos($o, 'class="vcm-notes"') !== false, 'notes column has a minimum width');
 check(preg_match('/style="min-width: ?5em"[^>]*name="city_code\[/', $o) === 1, 'city code wide enough');
+// 0.3.3: upload button coloured like pfSense's own buttons
+$o = render_page('vpn_vcm_import.php', array(), array(), $cfg);
+check(preg_match('/<button class="btn [^"]*btn-primary[^"]*" name="upload"/', $o) === 1, 'upload button is btn-primary');

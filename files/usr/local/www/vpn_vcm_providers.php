@@ -91,7 +91,7 @@ vcm_tabs('providers');
 
 if ($act === 'provider') {
 	$p = $form_data ?? (vcm_provider($id) ?? array('id' => '', 'name' => '', 'short' => '', 'pattern' => '', 'notes' => ''));
-	$form = new Form(new Form_Button('save_provider', vcm_t('Save'), null, 'fa-solid fa-save'));
+	$form = new Form((new Form_Button('save_provider', vcm_t('Save'), null, 'fa-solid fa-save'))->addClass('btn-primary'));
 	$section = new Form_Section($p['id'] === '' ? vcm_t('New provider') : vcm_t('Edit provider'));
 	$section->addInput(new Form_Input('name', vcm_t('Name'), 'text', $p['name']))
 		->setHelp(vcm_t('E.g. Privado. Letters, digits and underscore. Becomes the first part of the entry names (Privado_Home).'));
@@ -120,7 +120,7 @@ if ($act === 'entry') {
 	$e = array_merge(vcm_entry_defaults(), $e);
 	$p = vcm_provider($e['provider']);
 	$known = $p ? vcm_provider_value_find($p['name']) : null;
-	$form = new Form(new Form_Button('save_entry', vcm_t('Save'), null, 'fa-solid fa-save'));
+	$form = new Form((new Form_Button('save_entry', vcm_t('Save'), null, 'fa-solid fa-save'))->addClass('btn-primary'));
 	$section = new Form_Section(($e['id'] === '' ? vcm_t('New entry for %s', $p['name'] ?? '?') : vcm_t('Edit entry %s', vcm_entry_name($e))));
 	$section->addInput(new Form_Input('suffix', vcm_t('Entry name'), 'text', $e['suffix']))
 		->setHelp(vcm_t('Freely chosen part after the provider name, e.g. Home for Privado_Home. Typically one entry per account.'));

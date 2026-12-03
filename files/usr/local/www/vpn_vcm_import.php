@@ -163,7 +163,7 @@ if ($batch === null) {
 		exit;
 	}
 	$sel = is_string($_GET['entry'] ?? null) && isset($entries[$_GET['entry']]) ? $_GET['entry'] : array_key_first($entries);
-	$form = new Form(new Form_Button('upload', vcm_t('Upload and preview'), null, 'fa-solid fa-upload'));
+	$form = new Form((new Form_Button('upload', vcm_t('Upload and preview'), null, 'fa-solid fa-upload'))->addClass('btn-primary'));
 	$form->setMultipartEncoding();
 	$section = new Form_Section(vcm_t('Import VPN files'));
 	$section->addInput(new Form_Select('entry', vcm_t('Entry'), $sel, $entries))
