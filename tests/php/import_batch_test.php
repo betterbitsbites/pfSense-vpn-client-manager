@@ -3,7 +3,7 @@ require_once(__DIR__ . '/_boot.php');
 $F = __DIR__ . '/fixtures';
 ob_start();
 vcm_provider_save(array('name' => 'Privado', 'short' => 'PRIV'));
-vcm_entry_save(array('provider' => 'p1', 'suffix' => 'Home', 'last_vlans' => 'lan'));
+vcm_entry_save(array('provider' => 'p1', 'suffix' => 'Home', 'last_vlans' => 'lan', 'ovpn_user' => 'u', 'ovpn_pass' => 'p'));
 ob_end_clean();
 function up($names) {
 	global $F;

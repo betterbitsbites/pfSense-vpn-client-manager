@@ -851,19 +851,33 @@ function vcm_batch_create($entry_id, $uploads) {
 		} elseif ($loc['status'] === 'guess') {
 			$warn[] = vcm_t('City %s is only guessed from the file name – please check.', $loc['city_code']);
 		}
+		$dupt = ($dup !== '') ? vcm_tunnel($dup) : null;
 		$b['rows'][] = array('file' => $i, 'n' => ++$n, 'include' => ($loc['status'] !== 'none'),
 			'country' => $loc['country'], 'city_code' => $loc['city_code'], 'city' => $loc['city'],
 			'loc_status' => $loc['status'], 'descr' => '', 'gw_name' => '', 'if_name' => '',
-			'manual_names' => false, 'dup_tunnel' => $dup, 'dup_action' => 'update', 'vlans' => array(),
+			'manual_names' => false, 'dup_tunnel' => $dup, 'dup_action' => 'update',
+			'vlans' => $dupt ? array_values(array_filter(explode(',', (string)($dupt['vlans'] ?? '')))) : array(),
+			'monitor' => $dupt ? (string)($dupt['monitor'] ?? '') : '',
 			'warnings' => $warn, 'errors' => array());
 		unset($f);
 	}
 	$lan = vcm_lan_interfaces();
 	$vd = vcm_vlan_default($entry ?? array(), $lan);
+	/* only updates of tunnels with the same VLANs: preselect those (concept, step 7) */
+	$upd = array();
+	foreach ($b['rows'] as $k => $r) {
+		$b['rows'][$k]['vlans'] = array_values(array_filter($r['vlans'], function ($v) use ($lan) {
+			return isset($lan[$v]);
+		}));
+		$upd[] = ($r['dup_tunnel'] !== '') ? implode(',', $b['rows'][$k]['vlans']) : null;
+	}
+	if ($upd && !in_array(null, $upd, true) && count(array_unique($upd)) === 1 && $upd[0] !== '') {
+		$vd = array('mode' => 'same', 'vlans' => explode(',', $upd[0]), 'dropped' => array());
+	}
 	$kv = vcm_key_validity_default($entry ?? array(), $prov ? vcm_provider_value_find($prov['name']) : null);
 	$b['options'] = array('vlan_mode' => $vd['mode'], 'vlans' => $vd['vlans'], 'vlans_dropped' => $vd['dropped'],
 		'key_validity_days' => $kv['value'], 'key_hint' => $kv['hint'], 'key_warning' => $kv['warning'],
-		'shared_wg' => vcm_shared_wg_key($wg_parsed));
+		'shared_wg' => vcm_shared_wg_key($wg_parsed), 'set_default_gw' => true);
 	return vcm_batch_derive($b);
 }
 
@@ -989,12 +1003,16 @@ function vcm_batch_apply_post($b, $post) {
 		$da = $s('dup_action', $i);
 		$r['dup_action'] = in_array($da, array('update', 'new', 'skip'), true) ? $da : 'update';
 		$r['vlans'] = $vl($post['row_vlans'][$i] ?? array());
+		$r['monitor'] = $s('monitor', $i);
 		$b['rows'][$i] = $r;
 	}
 	$b['options']['vlan_mode'] = (($post['vlan_mode'] ?? '') === 'per_tunnel') ? 'per_tunnel' : 'same';
 	$b['options']['vlans'] = $vl($post['vlans'] ?? array());
 	$kv = $post['key_validity_days'] ?? '';
 	$b['options']['key_validity_days'] = is_string($kv) ? trim($kv) : '';
+	if (isset($post['default_gw_shown'])) {
+		$b['options']['set_default_gw'] = !empty($post['set_default_gw']);
+	}
 	return vcm_batch_derive($b);
 }
 
@@ -1005,6 +1023,18 @@ function vcm_batch_errors($b) {
 		$e[] = vcm_t('The entry of this import no longer exists.');
 	}
 	$any = false;
+	$entry = vcm_entry($b['entry']) ?? array();
+	$monitors = array();
+	foreach ((array)config_get_path('gateways/gateway_item', array()) as $g) {
+		foreach (array('monitor', 'gateway') as $f) {
+			if (filter_var($g[$f] ?? '', FILTER_VALIDATE_IP)) {
+				$monitors[$g[$f]] = $g['name'] ?? '';
+			}
+		}
+	}
+	if (($nm = vcm_nat_mode_error()) !== '') {
+		$e[] = $nm;
+	}
 	foreach ($b['rows'] as $r) {
 		if (empty($r['include']) || ($r['dup_action'] ?? '') === 'skip') {
 			continue;
@@ -1012,6 +1042,27 @@ function vcm_batch_errors($b) {
 		$any = true;
 		foreach ($r['errors'] as $x) {
 			$e[] = $x;
+		}
+		$f = $b['files'][$r['file']];
+		$upd = ($r['dup_action'] === 'update' && $r['dup_tunnel'] !== '') ? vcm_tunnel($r['dup_tunnel']) : null;
+		if ($f['type'] === 'ovpn' && !empty($f['parsed']['auth_user_pass']) && ($entry['ovpn_user'] ?? '') === '') {
+			$e[] = vcm_t('%s needs an OpenVPN user name and password: enter them in the entry first.', $f['name']);
+		}
+		if ($upd === null) {
+			foreach (array_merge(vcm_name_errors($r['gw_name'], 'gw'), vcm_name_errors($r['if_name'], $f['type'] === 'ovpn' ? 'if_ovpn' : 'if')) as $x) {
+				$e[] = $x;
+			}
+		}
+		$mon = (string)($r['monitor'] ?? '');
+		$own_ip = ($f['type'] === 'wg') ? explode('/', (string)$f['parsed']['address'])[0] : '';
+		foreach (vcm_gateway_errors($own_ip, $mon) as $x) {
+			$e[] = $x;
+		}
+		if ($mon !== '' && isset($monitors[$mon]) && ($upd === null || $monitors[$mon] !== ($upd['gw_name'] ?? ''))) {
+			$e[] = vcm_t('Monitor IP %1$s is already used by gateway %2$s.', $mon, $monitors[$mon]);
+		}
+		if ($mon !== '') {
+			$monitors[$mon] = $r['gw_name'];
 		}
 		if ($b['options']['vlan_mode'] === 'per_tunnel' && !$r['vlans']) {
 			$e[] = vcm_t('No VLAN selected for %s.', $r['gw_name']);

@@ -135,9 +135,9 @@ function vcm_refid() {
 }
 
 /* Existing item in config list $path with the same certificate, else null */
-function vcm_find_by_crt($path, $pem) {
+function vcm_find_by_crt($path, $pem, $list = null) {
 	$want = vcm_pem_normalize($pem);
-	foreach ((array)config_get_path($path, array()) as $o) {
+	foreach ((array)($list ?? config_get_path($path, array())) as $o) {
 		if (is_array($o) && ($o['crt'] ?? '') !== '' && vcm_pem_normalize(base64_decode($o['crt'])) === $want) {
 			return $o;
 		}
@@ -146,8 +146,9 @@ function vcm_find_by_crt($path, $pem) {
 }
 
 /* CA to use: an existing one with the same certificate, or a new one (in 'new') */
-function vcm_ca_find_or_build($pem, $descr) {
-	if (($o = vcm_find_by_crt('ca', $pem)) !== null) {
+/* $list: CA list to search instead of the config (e.g. with CAs planned in this batch) */
+function vcm_ca_find_or_build($pem, $descr, $list = null) {
+	if (($o = vcm_find_by_crt('ca', $pem, $list)) !== null) {
 		return array('refid' => $o['refid'], 'new' => null);
 	}
 	$id = vcm_refid();
@@ -155,8 +156,8 @@ function vcm_ca_find_or_build($pem, $descr) {
 		'crt' => base64_encode(vcm_pem_normalize($pem)), 'prv' => ''));
 }
 
-function vcm_cert_find_or_build($crt, $key, $caref, $descr) {
-	if (($o = vcm_find_by_crt('cert', $crt)) !== null) {
+function vcm_cert_find_or_build($crt, $key, $caref, $descr, $list = null) {
+	if (($o = vcm_find_by_crt('cert', $crt, $list)) !== null) {
 		return array('refid' => $o['refid'], 'new' => null);
 	}
 	$id = vcm_refid();
