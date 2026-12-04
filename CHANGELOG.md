@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.4 – 2026-12-05
+
+- Leak check: new table "Rules with a VPN gateway" – every active pass rule
+  whose gateway is a VPN gateway (of the package, on an OpenVPN client or
+  WireGuard interface, or a group of them), on interface tabs and floating.
+  Each needs protection for when its tunnel is down: a later block or reject
+  rule in the same place that catches at least its traffic (same or broader
+  source, destination, ports, protocol, IP version; for floating rules also
+  floating, same "quick", at least the same interfaces and direction), or its
+  tag blocked on WAN. A gateway group falling back to a non-VPN gateway is
+  unsafe.
+- The network view uses the same kill switch matching: a block rule with the
+  same match as the VPN rule counts, not only one that blocks everything.
+
 ## 0.8.3 – 2026-12-05
 
 - Leak check: a kill switch on the network counts as protection – an active

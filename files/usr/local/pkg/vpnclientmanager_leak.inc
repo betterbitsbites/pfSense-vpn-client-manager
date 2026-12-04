@@ -18,7 +18,15 @@ function vcm_leak_tunnel_gateways() {
 			$out[] = $t['gw_name'];
 		}
 	}
-	return $out;
+	/* VPN gateways not made by the package: gateways on OpenVPN client or WireGuard interfaces */
+	$ifs = (array)config_get_path('interfaces', array());
+	foreach ((array)config_get_path('gateways/gateway_item', array()) as $g) {
+		$dev = (string)($ifs[$g['interface'] ?? '']['if'] ?? '');
+		if (is_array($g) && preg_match('/^(ovpnc\d+|tun_wg\d+|wg\d+)$/', $dev) && ($g['name'] ?? '') !== '') {
+			$out[] = (string)$g['name'];
+		}
+	}
+	return array_values(array_unique($out));
 }
 
 /* Does gateway (or gateway group) $gw send traffic to a tunnel of the package? */
@@ -107,24 +115,103 @@ function vcm_leak_is_pass($r) {
 	return in_array((string)($r['type'] ?? ''), array('', 'pass'), true);
 }
 
+/* Does address field $b of a block rule match at least what field $p of a pass rule matches? */
+function vcm_leak_addr_covers($b, $p) {
+	$b = is_array($b) ? $b : array('any' => '');
+	$p = is_array($p) ? $p : array('any' => '');
+	$bp = (string)($b['port'] ?? '');
+	if ($bp !== '' && $bp !== (string)($p['port'] ?? '')) {
+		return false;
+	}
+	if (vcm_leak_is_any(array_diff_key($b, array('port' => 1)))) {
+		return true;
+	}
+	$val = function ($f) {
+		return array(isset($f['any']) ? 'any' : (string)($f['network'] ?? ($f['address'] ?? '')), isset($f['not']));
+	};
+	return $val($b) === $val($p);
+}
+
+/* Interfaces a rule interface list stands for (groups resolved); null = any */
+function vcm_leak_if_set($list) {
+	$out = array();
+	foreach (explode(',', (string)$list) as $i) {
+		if ($i === 'any') {
+			return null;
+		}
+		if ($i !== '') {
+			$out = array_merge($out, vcm_nat_target_set($i));
+		}
+	}
+	return array_values(array_unique($out));
+}
+
+/* Does block rule $b (later in the rule list) catch at least the traffic of pass rule $p? */
+function vcm_leak_block_covers($b, $p) {
+	if (!is_array($b) || isset($b['disabled']) || !in_array((string)($b['type'] ?? ''), array('block', 'reject'), true) ||
+	    (string)($b['sched'] ?? '') !== '' || isset($b['nottagged'])) {
+		return false;
+	}
+	$fl = !empty($p['floating']);
+	if (!empty($b['floating']) !== $fl) {
+		return false;
+	}
+	if ($fl) {
+		if (isset($b['quick']) !== isset($p['quick'])) {
+			return false;
+		}
+		$bd = (string)($b['direction'] ?? '');
+		if (!in_array($bd, array('', 'any'), true) && $bd !== (string)($p['direction'] ?? '')) {
+			return false;
+		}
+		$bi = vcm_leak_if_set($b['interface'] ?? '');
+		$pi = vcm_leak_if_set($p['interface'] ?? '');
+		if ($bi !== null && ($pi === null || array_diff($pi, $bi))) {
+			return false;
+		}
+	} elseif ((string)($b['interface'] ?? '') !== (string)($p['interface'] ?? '')) {
+		return false;
+	}
+	$v = function ($x) {
+		$x = (string)$x;
+		return ($x === '') ? 'inet' : $x;
+	};
+	if ($v($b['ipprotocol'] ?? '') !== 'inet46' && $v($b['ipprotocol'] ?? '') !== $v($p['ipprotocol'] ?? '')) {
+		return false;
+	}
+	$bp = (string)($b['protocol'] ?? '');
+	$pp = (string)($p['protocol'] ?? '');
+	if (!in_array($bp, array('', 'any'), true) && $bp !== $pp && !($bp === 'tcp/udp' && in_array($pp, array('tcp', 'udp'), true))) {
+		return false;
+	}
+	if ((string)($b['tagged'] ?? '') !== '' && (string)($b['tagged'] ?? '') !== (string)($p['tagged'] ?? '')) {
+		return false;
+	}
+	return vcm_leak_addr_covers($b['source'] ?? null, $p['source'] ?? null) &&
+		vcm_leak_addr_covers($b['destination'] ?? null, $p['destination'] ?? null);
+}
+
 /*
- * Kill switch: an active block/reject rule on $ifk after rule index $after
- * that drops all IPv4 traffic of the network (when the VPN rule is skipped
- * because its tunnel is down, this rule stops the traffic). Its label or null.
+ * Protection of VPN pass rule number $idx when its tunnel is down (the rule is
+ * then left out): a later block rule in the same place that catches its
+ * traffic (kill switch), or its tag blocked out on every WAN. Text or null.
  */
-function vcm_leak_kill_switch($ifk, $after) {
-	foreach ((array)config_get_path('filter/rule', array()) as $i => $r) {
-		if ($i <= $after || !is_array($r) || isset($r['disabled']) || !empty($r['floating']) ||
-		    !in_array($ifk, explode(',', (string)($r['interface'] ?? '')), true)) {
-			continue;
+function vcm_leak_rule_protection($idx, $wans) {
+	$rules = (array)config_get_path('filter/rule', array());
+	$p = $rules[$idx];
+	foreach ($rules as $i => $b) {
+		if ($i > $idx && vcm_leak_block_covers($b, $p)) {
+			return vcm_t('kill switch %s', vcm_rule_label($b, $i));
 		}
-		if (in_array((string)($r['type'] ?? ''), array('block', 'reject'), true) &&
-		    in_array((string)($r['ipprotocol'] ?? ''), array('', 'inet', 'inet46'), true) &&
-		    in_array((string)($r['protocol'] ?? ''), array('', 'any'), true) &&
-		    vcm_leak_src_covers($r['source'] ?? null, $ifk) && vcm_leak_is_any($r['destination'] ?? null) &&
-		    (string)($r['sched'] ?? '') === '' && (string)($r['tagged'] ?? '') === '') {
-			return vcm_rule_label($r, $i);
+	}
+	$tag = (string)($p['tag'] ?? '');
+	if ($tag !== '' && $wans) {
+		foreach ($wans as $w) {
+			if (!vcm_leak_tag_blocked($tag, $w)) {
+				return null;
+			}
 		}
+		return vcm_t('tag "%s" blocked on WAN', $tag);
 	}
 	return null;
 }
@@ -307,21 +394,11 @@ function vcm_leak_report() {
 		$miss = array();
 		$kills = array();
 		foreach ($rules as $i => $r) {
-			$k = vcm_leak_kill_switch($v, $i);
+			$k = vcm_leak_rule_protection($i, $wans);
 			if ($k !== null) {
 				$kills[] = $k;
-				continue;
-			}
-			$tag = (string)($r['tag'] ?? '');
-			$name = vcm_rule_label($r, $i);
-			if ($tag === '') {
-				$miss[] = vcm_t('%s has no block rule after it and sets no tag', $name);
-				continue;
-			}
-			foreach ($wans as $w) {
-				if (!vcm_leak_tag_blocked($tag, $w)) {
-					$miss[] = vcm_t('no floating rule blocks tag "%1$s" out on %2$s', $tag, vcm_if_label($w));
-				}
+			} else {
+				$miss[] = vcm_t('%s has no block rule after it and no tag blocked on WAN', vcm_rule_label($r, $i));
 			}
 		}
 		$miss = array_values(array_unique($miss));
@@ -358,7 +435,7 @@ function vcm_leak_report() {
 			} else {
 				$checks[] = vcm_leak_check('tag_block', 'ok', $kills ?
 					vcm_t('When a tunnel is down, its traffic is blocked: %s.', implode('; ', array_unique($kills))) :
-					vcm_t('Tagged VPN traffic is blocked on WAN.'));
+					vcm_t('When a tunnel is down, its traffic is blocked.'));
 			}
 		}
 		$v6 = (string)config_get_path("interfaces/{$v}/ipaddrv6", '');
@@ -374,5 +451,24 @@ function vcm_leak_report() {
 		}
 		$vlans[$v] = array('label' => vcm_if_label($v), 'level' => $level, 'checks' => $checks);
 	}
-	return array('wans' => $wans, 'global' => $global, 'vlans' => $vlans);
+	/* every pass rule with a VPN gateway, on interface tabs and floating */
+	$list = array();
+	foreach ((array)config_get_path('filter/rule', array()) as $i => $r) {
+		if (!is_array($r) || isset($r['disabled']) || !vcm_leak_is_pass($r) || !vcm_leak_vpn_gateway($r['gateway'] ?? '')) {
+			continue;
+		}
+		$label = vcm_rule_label($r, $i) . (!empty($r['floating']) ? ' (' . vcm_t('floating') . ')' : '');
+		$fb = vcm_leak_group_fallback($r['gateway'] ?? '');
+		$prot = vcm_leak_rule_protection($i, $wans);
+		if (!$skip) {
+			$list[] = array('label' => $label, 'level' => 'bad', 'text' => vcm_t('"Skip rules when gateway is down" is not set: when the tunnel is down, the rule applies without gateway.'));
+		} elseif ($fb) {
+			$list[] = array('label' => $label, 'level' => 'bad', 'text' => vcm_t('Gateway group "%1$s" falls back to %2$s when the tunnels are down.', (string)$r['gateway'], implode(', ', $fb)));
+		} elseif ($prot === null) {
+			$list[] = array('label' => $label, 'level' => 'bad', 'text' => vcm_t('No protection when the tunnel is down: the rule is left out and its traffic falls through to later rules (usually out over WAN). Add a block rule with the same match after it (kill switch), or block its tag on WAN.'));
+		} else {
+			$list[] = array('label' => $label, 'level' => 'ok', 'text' => vcm_t('Protected when the tunnel is down: %s.', $prot));
+		}
+	}
+	return array('wans' => $wans, 'global' => $global, 'vlans' => $vlans, 'rules' => $list);
 }

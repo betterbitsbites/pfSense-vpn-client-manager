@@ -36,7 +36,7 @@ vcm_tabs('leak');
 foreach ($report['global'] as $c) {
 	print_info_box($h($c['text']), ($c['level'] === 'bad') ? 'danger' : 'warning', false);
 }
-if (!$report['vlans']) {
+if (!$report['vlans'] && !$report['rules']) {
 	print_info_box($h(vcm_t('No VPN networks found: no tunnel has outbound NAT rules and no firewall rule uses a VPN gateway.')), 'info', false);
 }
 ?>
@@ -59,6 +59,24 @@ if (!$report['vlans']) {
 						</div>
 <?php endforeach; ?>
 					</td>
+				</tr>
+<?php endforeach; ?>
+			</tbody>
+		</table>
+	</div>
+</div>
+<?php endif; ?>
+<?php if ($report['rules']): ?>
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Rules with a VPN gateway')?></h2></div>
+	<div class="panel-body table-responsive">
+		<table class="table table-condensed">
+			<thead><tr><th><?=vcm_t('Rule')?></th><th><?=vcm_t('Check')?></th></tr></thead>
+			<tbody>
+<?php foreach ($report['rules'] as $r): ?>
+				<tr>
+					<td><i class="fa-solid fa-circle vcm-light-<?=$lights[$r['level']]?>" style="color: <?=$colors[$r['level']]?>; margin-right: 0.4em;"></i><?=$h($r['label'])?></td>
+					<td><?=$label($r['level'])?> <?=$h($r['text'])?></td>
 				</tr>
 <?php endforeach; ?>
 			</tbody>
