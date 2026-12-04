@@ -199,7 +199,8 @@ if ($act === 'entry') {
 	$section->addInput(new Form_Input('expiry_date', vcm_t('Expiry date'), 'date', $e['expiry_date']))
 		->setHelp(vcm_t('Optional, for providers that state an expiry date (YYYY-MM-DD).'));
 	$section->addInput(new Form_Select('warn_mode', vcm_t('Warning'), $e['warn_mode'], array(
-		'off' => vcm_t('Off'), 'days' => vcm_t('Warn after a number of days'), 'date' => vcm_t('Warn before the expiry date'))));
+		'off' => vcm_t('Off'), 'days' => vcm_t('Warn after a number of days'), 'date' => vcm_t('Warn before the expiry date'))))
+		->setHelp(vcm_t('Shown as a label in the overview: after the number of days since the key was imported or changed, or from 14 days before the expiry date.'));
 	$section->addInput(new Form_Input('warn_days', vcm_t('Warn after (days)'), 'number', $e['warn_days']));
 	$form->addGlobal(new Form_Input('id', null, 'hidden', $e['id']));
 	$form->addGlobal(new Form_Input('provider', null, 'hidden', $e['provider']));

@@ -378,6 +378,10 @@ $badge = function ($cls, $text) use ($h) {
 					$key .= '<br>' . $badge('warning', vcm_t('expires in %d days', $s['key_expires_in']));
 				}
 			}
+			/* warning set at the entry (renew after X days / expiry date) */
+			if (($kw = vcm_key_warning($t)) !== null) {
+				$key .= (($key !== '') ? '<br>' : '') . $badge($kw['level'], $kw['text']);
+			}
 			/* objects changed outside the package (concept: detection of manual changes) */
 			$manual = '';
 			$diff = vcm_soll_diff($t);

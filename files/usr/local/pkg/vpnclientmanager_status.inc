@@ -156,3 +156,33 @@ function vcm_tunnel_status($t, $ctx) {
 	}
 	return $s;
 }
+
+/*
+ * Warning set at the entry of a tunnel (off by default): 'days' = the key is
+ * at least warn_days old, 'date' = the expiry date is at most 14 days away
+ * or past. Returns array(level => warning|danger, text) or null.
+ */
+function vcm_key_warning($t) {
+	$e = vcm_entry((string)($t['entry'] ?? ''));
+	if ($e === null) {
+		return null;
+	}
+	$e = array_merge(vcm_entry_defaults(), $e);
+	$today = strtotime(date('Y-m-d') . ' 00:00:00');
+	if ($e['warn_mode'] === 'days' && ctype_digit((string)$e['warn_days']) && (string)($t['key_date'] ?? '') !== '') {
+		$kd = strtotime($t['key_date'] . ' 00:00:00');
+		$age = ($kd === false) ? null : (int)floor(($today - $kd) / 86400);
+		if ($age !== null && $age >= (int)$e['warn_days']) {
+			return array('level' => 'warning', 'text' => vcm_t('renew the key (%d days old)', $age));
+		}
+	} elseif ($e['warn_mode'] === 'date' && vcm_valid_date($e['expiry_date'])) {
+		$left = (int)floor((strtotime($e['expiry_date'] . ' 00:00:00') - $today) / 86400);
+		if ($left < 0) {
+			return array('level' => 'danger', 'text' => vcm_t('expired on %s', $e['expiry_date']));
+		}
+		if ($left <= 14) {
+			return array('level' => 'warning', 'text' => vcm_t('expires on %s', $e['expiry_date']));
+		}
+	}
+	return null;
+}
