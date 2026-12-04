@@ -16,7 +16,11 @@ foreach ($log as $i => $l) {
 	$o = ($o === null && strpos($l, 'openvpn_delete(') === 0) ? $i : $o;
 }
 check($w !== false && $d !== null && $o !== null && $w < $d && $w < $o, 'saved before taking down');
-check(strpos(implode(' ', $log), 'interface_bring_down(' . json_encode(array('opt3', true, $if3))) !== false, 'taken down with the old interface config');
+/* destroying the tunnel device while OpenVPN still holds it hung in the kernel:
+   the client goes first (openvpn_delete removes its device), interfaces are only
+   taken down, not destroyed (the WireGuard sync removes its interfaces) */
+check($o < $d, 'OpenVPN client removed before the interfaces are taken down');
+check(strpos(implode(' ', $log), 'interface_bring_down(' . json_encode(array('opt3', false, $if3))) !== false, 'taken down without destroy, with the old interface config');
 
 // the running step is shown while a job runs
 vcm_test_two_tunnels();

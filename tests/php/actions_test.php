@@ -36,7 +36,7 @@ check(count(own_rules('t1')) === 4 && count(array_filter(own_rules('t1'), functi
 check(count(array_filter(own_rules('t2'), function ($r) { return isset($r['disabled']); })) === 0, 'other tunnel untouched');
 $nat = config_get_path('nat/outbound/rule');
 check(end($nat) === $foreign, 'foreign rule untouched');
-check(strpos(implode(' ', $GLOBALS['vcm_call_log']), 'interface_bring_down(["opt3",true,') !== false, 'interface taken down');
+check(strpos(implode(' ', $GLOBALS['vcm_call_log']), 'interface_bring_down(["opt3",false,') !== false, 'interface taken down');
 
 // enable again
 list($r, $o) = run(vcm_action_plan('enable', array('t1')));

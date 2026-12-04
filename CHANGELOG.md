@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.8 – 2026-12-04
+
+- Fix: deleting or deactivating an OpenVPN tunnel hung in
+  `interface_bring_down` (the tunnel device was destroyed while OpenVPN still
+  held it). The OpenVPN client is now removed first (pfSense's
+  `openvpn_delete` ends the process and removes its device); interfaces are
+  only taken down, not destroyed. WireGuard interfaces are removed by the
+  WireGuard package's own sync.
+
 ## 0.7.7 – 2026-12-04
 
 - Overview: a traffic light before each gateway name. Green = used (gateway

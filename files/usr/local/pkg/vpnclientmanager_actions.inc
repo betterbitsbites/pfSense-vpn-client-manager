@@ -59,12 +59,16 @@ function vcm_paths_execute($plan, $msg) {
 	}
 	write_config($msg);
 
-	/* take down what went away or was switched off */
-	foreach ($rl['if_down'] as $ifk) {
-		vcm_reload_step($err, 'interface_bring_down', $ifk, true, $oldif[$ifk]);
-	}
+	/* take down what went away or was switched off. OpenVPN clients first:
+	   openvpn_delete ends the process and removes its device. Interfaces are
+	   only taken down, not destroyed: destroying a tunnel device that OpenVPN
+	   or WireGuard still holds hung in the kernel on a box (the WireGuard sync
+	   below removes WireGuard interfaces itself). */
 	foreach ($rl['ovpn_delete'] as $c) {
 		vcm_reload_step($err, 'openvpn_delete', 'client', $c);
+	}
+	foreach ($rl['if_down'] as $ifk) {
+		vcm_reload_step($err, 'interface_bring_down', $ifk, false, $oldif[$ifk]);
 	}
 
 	$wg = array_values(array_unique(array_merge($rl['wg'], $rl['wg_down'])));
