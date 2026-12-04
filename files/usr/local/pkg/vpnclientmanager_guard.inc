@@ -38,6 +38,20 @@ function vcm_gateway_groups_of($name) {
  * gateway group), gateway groups, static routes, DNS server gateways and the
  * default gateway. Empty = may be disabled or deleted.
  */
+/* Rule made by the ShaperClassGen package (limiters per gateway), as that package recognises its rules */
+function vcm_rule_is_scg($r) {
+	if (($r['scg'] ?? '') === 'yes') {
+		return true;
+	}
+	$d = (string)($r['descr'] ?? '');
+	foreach (array('SCG:', 'SCG Pipe ', 'SCG Gate ') as $p) {
+		if (strpos($d, $p) === 0) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function vcm_gateway_usage($name) {
 	$out = array();
 	$groups = vcm_gateway_groups_of($name);
@@ -46,10 +60,11 @@ function vcm_gateway_usage($name) {
 	}
 	foreach ((array)config_get_path('filter/rule', array()) as $i => $r) {
 		$gw = (string)($r['gateway'] ?? '');
+		$scg = vcm_rule_is_scg($r) ? ' – ' . vcm_t('made by ShaperClassGen: first remove the limiters of this gateway there (Firewall > Shaper Class Generator)') : '';
 		if ($gw === $name) {
-			$out[] = vcm_rule_label($r, $i);
+			$out[] = vcm_rule_label($r, $i) . $scg;
 		} elseif ($gw !== '' && in_array($gw, $groups, true)) {
-			$out[] = vcm_rule_label($r, $i) . ' ' . vcm_t('(through gateway group "%s")', $gw);
+			$out[] = vcm_rule_label($r, $i) . ' ' . vcm_t('(through gateway group "%s")', $gw) . $scg;
 		}
 	}
 	foreach ((array)config_get_path('staticroutes/route', array()) as $r) {

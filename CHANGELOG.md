@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3 – 2026-12-04
+
+- Protection checks: a firewall rule of the ShaperClassGen package (limiters
+  per gateway) that blocks deactivating or deleting a tunnel is named as
+  such, with where to remove it first (Firewall > Shaper Class Generator).
+
 ## 0.7.2 – 2026-12-04
 
 - Fix: deleting tunnels hung on a box in a take-down step before the save,
