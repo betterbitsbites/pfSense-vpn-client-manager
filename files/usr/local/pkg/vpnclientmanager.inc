@@ -161,6 +161,14 @@ function vcm_settings() {
 	return $out;
 }
 
+/* Interfaces deliberately kept out of the VPN NAT coverage notice (kept apart from the settings form) */
+function vcm_excluded_ifs() {
+	return array_values(array_filter(explode(',', (string)config_get_path(VCM_CFG . '/excluded_ifs', ''))));
+}
+function vcm_excluded_ifs_set($list) {
+	config_set_path(VCM_CFG . '/excluded_ifs', implode(',', array_values(array_unique(array_filter($list, 'is_string')))));
+}
+
 function vcm_naming_methods() {
 	return array(
 		'filename' => vcm_t('File name'),

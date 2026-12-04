@@ -396,3 +396,111 @@ function vcm_ago($sec) {
 	}
 	return vcm_t('%d days ago', (int)round($sec / 86400));
 }
+
+/* ---------- NAT coverage of internal interfaces ---------- */
+
+/* Active tunnels (interface enabled) with the interfaces their own NAT rules cover */
+function vcm_coverage_tunnels() {
+	$out = array();
+	foreach (vcm_tunnels() as $t) {
+		if (isset(((array)config_get_path("interfaces/{$t['if_key']}", array()))['enable'])) {
+			$out[$t['id']] = array('t' => $t, 'vlans' => vcm_tunnel_nat_vlans($t));
+		}
+	}
+	return $out;
+}
+
+/*
+ * Internal interfaces (as offered by the import, minus the deliberately
+ * excluded ones) without NAT rules to any active tunnel (uncovered), or
+ * missing on some tunnels of an entry while another interface is on all of
+ * them (partial: ifk => missing tunnel ids).
+ */
+function vcm_coverage() {
+	$res = array('uncovered' => array(), 'partial' => array());
+	$tun = vcm_coverage_tunnels();
+	if (!$tun) {
+		return $res;
+	}
+	$ex = vcm_excluded_ifs();
+	$by_entry = array();
+	foreach ($tun as $id => $x) {
+		$by_entry[$x['t']['entry'] ?? ''][$id] = $x['vlans'];
+	}
+	foreach (array_keys(vcm_lan_interfaces()) as $ifk) {
+		if (in_array($ifk, $ex, true)) {
+			continue;
+		}
+		$any = false;
+		foreach ($tun as $x) {
+			$any = $any || in_array($ifk, $x['vlans'], true);
+		}
+		if (!$any) {
+			$res['uncovered'][] = $ifk;
+			continue;
+		}
+		foreach ($by_entry as $list) {
+			/* interfaces every tunnel of the entry has */
+			$full = array_values($list)[0];
+			foreach ($list as $v) {
+				$full = array_intersect($full, $v);
+			}
+			$missing = array_keys(array_filter($list, function ($v) use ($ifk) {
+				return !in_array($ifk, $v, true);
+			}));
+			if ($missing && count($missing) < count($list) && array_diff($full, array($ifk))) {
+				$res['partial'][$ifk] = array_values(array_unique(array_merge($res['partial'][$ifk] ?? array(), $missing)));
+			}
+		}
+	}
+	return $res;
+}
+
+/* Tunnels to preselect for covering $ifk: those with the most other interfaces, not yet covering it */
+function vcm_coverage_preselect($ifk) {
+	$tun = vcm_coverage_tunnels();
+	$count = array();
+	foreach ($tun as $id => $x) {
+		$count[$id] = count(array_diff($x['vlans'], array($ifk)));
+	}
+	if (!$count) {
+		return array();
+	}
+	$max = max($count);
+	return array_values(array_filter(array_keys($count), function ($id) use ($count, $max, $tun, $ifk) {
+		return $count[$id] === $max && !in_array($ifk, $tun[$id]['vlans'], true);
+	}));
+}
+
+/* Plan: NAT rules (ISAKMP + general) from interface $ifk to the tunnels $tids */
+function vcm_coverage_plan($ifk, $tids) {
+	$plan = array('errors' => array(), 'changes' => array(), 'paths' => array(), 'tunnels' => array(), 'reload' => array());
+	$lan = vcm_lan_interfaces();
+	if (!isset($lan[$ifk])) {
+		$plan['errors'][] = vcm_t('Unknown or unsuitable interface.');
+		return $plan;
+	}
+	$tun = vcm_coverage_tunnels();
+	$nat = array_values((array)config_get_path('nat/outbound/rule', array()));
+	$new = array();
+	foreach (array_unique($tids) as $tid) {
+		if (!isset($tun[$tid]) || in_array($ifk, $tun[$tid]['vlans'], true)) {
+			continue;
+		}
+		$t = $tun[$tid]['t'];
+		foreach (vcm_nat_rules_for($ifk, $t['if_key'], vcm_marker($t['id']), $lan[$ifk]['descr']) as $r) {
+			$new[] = $r;
+			$plan['changes'][] = array('kind' => 'nat_rule', 'action' => 'new', 'label' => $lan[$ifk]['descr'] . ' → ' . vcm_if_label($t['if_key']), 'detail' => $r['descr']);
+		}
+		$v = array_values(array_filter(explode(',', (string)($t['vlans'] ?? ''))));
+		$v[] = $ifk;
+		$t['vlans'] = implode(',', array_unique($v));
+		$plan['tunnels'][] = $t;
+	}
+	if (!$new) {
+		$plan['errors'][] = vcm_t('Choose at least one active tunnel that does not have this interface yet.');
+		return $plan;
+	}
+	$plan['paths']['nat/outbound/rule'] = vcm_nat_insert($nat, $new, vcm_interface_order());
+	return $plan;
+}

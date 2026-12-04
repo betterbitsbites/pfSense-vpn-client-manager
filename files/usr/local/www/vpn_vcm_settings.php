@@ -36,6 +36,12 @@ if (isset($_POST['save'])) {
 	$s = $in;
 }
 
+if (isset($_POST['unexclude']) && is_string($_POST['unexclude'])) {
+	vcm_excluded_ifs_set(array_diff(vcm_excluded_ifs(), array($_POST['unexclude'])));
+	write_config('VPN Client Manager: ' . vcm_t('%s checked again for VPN NAT rules', vcm_if_label($_POST['unexclude'])));
+	$saved = true;
+}
+
 include('head.inc');
 if ($input_errors) {
 	print_input_errors($input_errors);
@@ -79,5 +85,25 @@ $section->addInput(new Form_Select('update_interval', vcm_t('Update interval'), 
 $form->add($section);
 
 print $form;
+
+$ex = vcm_excluded_ifs();
+?>
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Interfaces excluded from the VPN NAT check')?></h2></div>
+	<div class="panel-body">
+<?php if (!$ex): ?>
+		<p><?=vcm_t('None. Interfaces are excluded with "Exclude deliberately" in the overview.')?></p>
+<?php else: ?>
+		<form method="post" action="vpn_vcm_settings.php">
+		<ul>
+<?php foreach ($ex as $ifk): ?>
+			<li><?=htmlspecialchars(vcm_if_label($ifk))?> <button type="submit" class="btn btn-xs btn-default" name="unexclude" value="<?=htmlspecialchars($ifk)?>"><?=vcm_t('Check again')?></button></li>
+<?php endforeach; ?>
+		</ul>
+		</form>
+<?php endif; ?>
+	</div>
+</div>
+<?php
 
 include('foot.inc');

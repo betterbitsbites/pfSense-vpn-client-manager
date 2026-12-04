@@ -39,6 +39,30 @@ $confirm = (is_string($_GET['confirm'] ?? null) && in_array($_GET['confirm'], $a
 $confirm_ids = $valid_ids(explode(',', is_string($_GET['ids'] ?? null) ? $_GET['ids'] : ''));
 $switch = !empty($_GET['switch']);
 $result = null;
+$lan_all = vcm_lan_interfaces();
+$cover = (is_string($_GET['cover'] ?? null) && isset($lan_all[$_GET['cover']])) ? $_GET['cover'] : '';
+
+if (isset($_POST['exclude']) && is_string($_POST['exclude']) && isset($lan_all[$_POST['exclude']])) {
+	vcm_excluded_ifs_set(array_merge(vcm_excluded_ifs(), array($_POST['exclude'])));
+	write_config('VPN Client Manager: ' . vcm_t('%s excluded from the VPN NAT check', $lan_all[$_POST['exclude']]['descr']));
+	$messages[] = array('success', vcm_t('%s is no longer checked. Undo under Settings.', $lan_all[$_POST['exclude']]['descr']));
+} elseif ($cover !== '' && isset($_POST['execute_cover'])) {
+	$plan = vcm_coverage_plan($cover, $valid_ids($_POST['cover_tids'] ?? array()));
+	if ($plan['errors']) {
+		$messages[] = array('warning', implode(' ', $plan['errors']));
+	} else {
+		$names = implode(', ', array_map(function ($t) {
+			return $t['gw_name'];
+		}, $plan['tunnels']));
+		$msg = vcm_t('NAT rules for %1$s added to: %2$s', $lan_all[$cover]['descr'], $names);
+		$r = vcm_paths_execute($plan, 'VPN Client Manager: ' . $msg);
+		$messages[] = array('success', $msg);
+		if ($r['reload_errors']) {
+			$messages[] = array('warning', implode('; ', $r['reload_errors']));
+		}
+		$cover = '';
+	}
+}
 
 if (isset($_POST['act']) || isset($_POST['bulk'])) {
 	if (isset($_POST['act']) && is_string($_POST['act']) && strpos($_POST['act'], ':') !== false) {
@@ -132,6 +156,47 @@ if ($confirm !== '' && $confirm_ids) {
 	exit;
 }
 
+/* ---------- add an interface to tunnels ---------- */
+
+if ($cover !== '') {
+	$sel = isset($_GET['tids']) ? $valid_ids(explode(',', (string)$_GET['tids'])) : vcm_coverage_preselect($cover);
+	if (isset($_POST['refresh_cover'])) {
+		$sel = $valid_ids($_POST['cover_tids'] ?? array());
+	}
+	$tun = vcm_coverage_tunnels();
+	$plan = vcm_coverage_plan($cover, $sel);
+	$url = 'vpn_vcm_overview.php?cover=' . $cover;
+?>
+<form method="post" action="<?=$h($url)?>">
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=$h(vcm_t('Add %s to tunnels', $lan_all[$cover]['descr']))?></h2></div>
+	<div class="panel-body">
+<?php foreach ($tun as $id => $x):
+	$has = in_array($cover, $x['vlans'], true); ?>
+		<div class="checkbox"><label><input type="checkbox" name="cover_tids[]" value="<?=$h($id)?>"<?=in_array($id, $sel, true) ? ' checked' : ''?><?=$has ? ' disabled' : ''?>>
+			<?=$h($x['t']['gw_name'])?> <small>(<?=$h(implode(', ', array_map(function ($k) use ($lan_all) {
+				return $lan_all[$k]['descr'] ?? $k;
+			}, $x['vlans'])))?>)</small><?=$has ? ' – ' . vcm_t('already has it') : ''?></label></div>
+<?php endforeach; ?>
+		<p class="help-block"><?=vcm_t('Preselected are the tunnels that have the most other interfaces. Existing rules are not changed.')?></p>
+<?php if (!$plan['errors']): ?>
+		<?=vcm_changes_table($plan['changes'])?>
+<?php else: ?>
+		<p class="text-warning"><?=$h(implode(' ', $plan['errors']))?></p>
+<?php endif; ?>
+	</div>
+</div>
+<nav class="action-buttons">
+	<button type="submit" name="refresh_cover" value="1" class="btn btn-primary"><i class="fa-solid fa-arrows-rotate icon-embed-btn"></i><?=vcm_t('Update preview')?></button>
+	<button type="submit" name="execute_cover" value="1" class="btn btn-success"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Execute')?></button>
+	<a href="vpn_vcm_overview.php" class="btn btn-default"><i class="fa-solid fa-arrow-left icon-embed-btn"></i><?=vcm_t('Back to the overview')?></a>
+</nav>
+</form>
+<?php
+	include('foot.inc');
+	exit;
+}
+
 /* ---------- list ---------- */
 
 $tunnels = vcm_tunnels();
@@ -139,7 +204,28 @@ if (!$tunnels) {
 	print_info_box(vcm_t('No managed tunnels yet. Import VPN files to get started.'), 'info', false);
 }
 $ctx = $tunnels ? vcm_status_context() : array();
-$lan = vcm_lan_interfaces();
+$lan = $lan_all;
+
+/* interfaces without (complete) NAT rules to the VPN tunnels */
+$cov = vcm_coverage();
+if ($cov['uncovered'] || $cov['partial']) {
+	$btns = function ($ifk) use ($h) {
+		return ' <a class="btn btn-xs btn-success" href="vpn_vcm_overview.php?cover=' . $h($ifk) . '">' . vcm_t('Add to tunnels') . '</a>' .
+			' <form method="post" action="vpn_vcm_overview.php" style="display: inline"><button type="submit" class="btn btn-xs btn-default" name="exclude" value="' .
+			$h($ifk) . '">' . vcm_t('Exclude deliberately') . '</button></form>';
+	};
+	$li = '';
+	foreach ($cov['uncovered'] as $ifk) {
+		$li .= '<li><strong>' . $h($lan[$ifk]['descr']) . '</strong> (' . $h($lan[$ifk]['subnet']) . '): ' .
+			$h(vcm_t('no outbound NAT rule to any VPN tunnel – its traffic cannot use them.')) . $btns($ifk) . '</li>';
+	}
+	foreach ($cov['partial'] as $ifk => $missing) {
+		$li .= '<li><strong>' . $h($lan[$ifk]['descr']) . '</strong>: ' . $h(vcm_t('missing on %s', implode(', ', array_map(function ($id) {
+			return vcm_tunnel($id)['gw_name'] ?? $id;
+		}, $missing)))) . $btns($ifk) . '</li>';
+	}
+	print_info_box(vcm_t('Interfaces not covered by the VPN tunnels:') . '<ul>' . $li . '</ul>', $cov['uncovered'] ? 'warning' : 'info', false);
+}
 
 /* entry → type → tunnels sorted by country, city, gateway name */
 $groups = array();
