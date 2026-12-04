@@ -235,6 +235,7 @@ function vcm_settings_save($s) {
 	}
 	$out['location_codes'] = vcm_text_encode($out['location_codes']);
 	config_set_path(VCM_CFG . '/settings', $out);
+	vcm_pool_cron_sync(false);
 	write_config('VPN Client Manager: settings saved');
 }
 
@@ -635,6 +636,8 @@ function vcm_install() {
  */
 function vcm_deinstall() {
 	vcm_batch_remove_all();
+	/* the cron job would call a script that is gone */
+	vcm_call('install_cron_job', VCM_CRON_CMD, false);
 	log_error('VPN Client Manager removed. Its settings and all tunnels, interfaces, gateways and NAT rules it created were kept.');
 	return true;
 }

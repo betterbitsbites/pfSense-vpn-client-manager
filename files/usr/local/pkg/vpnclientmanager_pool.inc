@@ -254,3 +254,148 @@ function vcm_pool_ping($ips) {
 	}
 	return $res;
 }
+
+/* ---------- online lists ---------- */
+
+function vcm_pool_url_row($r) {
+	return array(
+		'id' => (string)($r['id'] ?? ''),
+		'url' => (string)($r['url'] ?? ''),
+		'descr' => (string)($r['descr'] ?? ''),
+		'last_fetch' => (string)($r['last_fetch'] ?? ''),
+		'last_result' => (string)($r['last_result'] ?? ''),
+	);
+}
+
+function vcm_pool_urls() {
+	return array_map('vcm_pool_url_row', vcm_list_get('pool_urls'));
+}
+
+/* Adds a list URL (http/https). Returns array(errors, id). Writes the config. */
+function vcm_pool_url_save($in) {
+	$url = trim((string)($in['url'] ?? ''));
+	$res = array('errors' => array(), 'id' => '');
+	if (!filter_var($url, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $url)) {
+		$res['errors'][] = vcm_t('The list URL must start with http:// or https://.');
+		return $res;
+	}
+	$urls = vcm_pool_urls();
+	if (in_array($url, array_column($urls, 'url'), true)) {
+		$res['errors'][] = vcm_t('This list URL is already there.');
+		return $res;
+	}
+	$res['id'] = vcm_next_id('u');
+	$urls[] = vcm_pool_url_row(array('id' => $res['id'], 'url' => $url, 'descr' => mb_substr(trim((string)($in['descr'] ?? '')), 0, 80)));
+	vcm_list_set('pool_urls', $urls);
+	vcm_pool_cron_sync(false);
+	write_config('VPN Client Manager: monitoring pool list added');
+	return $res;
+}
+
+/* Removes a list URL; its IPs stay in the pool, marked as no longer in the source */
+function vcm_pool_url_delete($id) {
+	$urls = array_values(array_filter(vcm_pool_urls(), function ($u) use ($id) {
+		return $u['id'] !== $id;
+	}));
+	$m = vcm_pool_merge(vcm_pool(), array('items' => array()), (string)$id, date('Y-m-d'));
+	vcm_pool_set($m['pool']);
+	vcm_list_set('pool_urls', $urls);
+	vcm_pool_cron_sync(false);
+	write_config('VPN Client Manager: monitoring pool list removed');
+}
+
+if (!function_exists('vcm_http_get')) {
+	/* GET over http/https: 20 s timeout, at most 1 MiB. Returns array(ok, body, error). */
+	function vcm_http_get($url) {
+		if (!preg_match('#^https?://#i', (string)$url) || !function_exists('curl_init')) {
+			return array('ok' => false, 'body' => '', 'error' => 'unsupported URL');
+		}
+		$body = '';
+		$ch = curl_init($url);
+		curl_setopt_array($ch, array(
+			CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3, CURLOPT_TIMEOUT => 20, CURLOPT_CONNECTTIMEOUT => 10,
+			CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS, CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+			CURLOPT_USERAGENT => 'pfSense-pkg-VPNClientManager/' . VCM_VERSION,
+			CURLOPT_WRITEFUNCTION => function ($c, $d) use (&$body) {
+				$body .= $d;
+				return (strlen($body) > 1048576) ? 0 : strlen($d);
+			},
+		));
+		$ok = curl_exec($ch);
+		$code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+		$err = curl_error($ch);
+		curl_close($ch);
+		if (strlen($body) > 1048576) {
+			return array('ok' => false, 'body' => '', 'error' => 'larger than 1 MiB');
+		}
+		if ($ok === false) {
+			return array('ok' => false, 'body' => '', 'error' => $err ?: 'failed');
+		}
+		if ($code < 200 || $code >= 300) {
+			return array('ok' => false, 'body' => '', 'error' => "HTTP {$code}");
+		}
+		return array('ok' => true, 'body' => $body, 'error' => '');
+	}
+}
+
+/*
+ * Fetches all lists (or the one with $id) and merges them into the pool.
+ * A list without any valid IPv4 address counts as failed (e.g. an error page)
+ * and changes nothing. One write_config at the end.
+ * Returns a report per list: id, url, ok, added, marked, unmarked, skipped, examples, error.
+ */
+function vcm_pool_fetch($id = null) {
+	$urls = vcm_pool_urls();
+	$pool = vcm_pool();
+	$today = date('Y-m-d');
+	$report = array();
+	foreach ($urls as $k => $u) {
+		if ($id !== null && $u['id'] !== $id) {
+			continue;
+		}
+		$r = array('id' => $u['id'], 'url' => $u['url'], 'ok' => false, 'added' => 0, 'marked' => 0, 'unmarked' => 0,
+			'skipped' => 0, 'examples' => array(), 'error' => '');
+		$g = vcm_http_get($u['url']);
+		if (!$g['ok']) {
+			$r['error'] = (string)$g['error'];
+		} else {
+			$p = vcm_pool_parse_list($g['body']);
+			$r['skipped'] = $p['skipped'];
+			$r['examples'] = $p['examples'];
+			if (!$p['items']) {
+				$r['error'] = vcm_t('The list contains no valid IPv4 address.');
+			} else {
+				$m = vcm_pool_merge($pool, $p, $u['id'], $today);
+				$pool = $m['pool'];
+				$r['ok'] = true;
+				$r['added'] = $m['added'];
+				$r['marked'] = $m['marked'];
+				$r['unmarked'] = $m['unmarked'];
+			}
+		}
+		$urls[$k]['last_fetch'] = date('Y-m-d H:i');
+		$urls[$k]['last_result'] = $r['ok'] ?
+			vcm_t('%1$d new, %2$d no longer listed, %3$d back, %4$d lines skipped', $r['added'], $r['marked'], $r['unmarked'], $r['skipped']) :
+			vcm_t('Error: %s', $r['error']);
+		$report[] = $r;
+	}
+	if ($report) {
+		vcm_pool_set($pool);
+		vcm_list_set('pool_urls', $urls);
+		write_config('VPN Client Manager: monitoring pool lists fetched');
+	}
+	return $report;
+}
+
+/* ---------- cron ---------- */
+
+const VCM_CRON_CMD = '/usr/local/bin/php -f /usr/local/pkg/vpnclientmanager_cron.php';
+
+/* Cron job for the list updates after the update interval; removed when off or without lists */
+function vcm_pool_cron_sync($write = true) {
+	$iv = (string)(vcm_settings()['update_interval'] ?? 'off');
+	$on = ($iv !== 'off') && (bool)vcm_pool_urls();
+	$day = ($iv === 'monthly') ? '1' : '*';
+	$wday = ($iv === 'weekly') ? '0' : '*';
+	vcm_call('install_cron_job', VCM_CRON_CMD, $on, '17', '3', $day, '*', $wday, 'root', $write);
+}
