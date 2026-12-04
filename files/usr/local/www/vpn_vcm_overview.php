@@ -500,6 +500,13 @@ $badge = function ($cls, $text) use ($h) {
 			if (($kw = vcm_key_warning($t)) !== null) {
 				$key .= (($key !== '') ? '<br>' : '') . $badge($kw['level'], $kw['text']);
 			}
+			/* traffic light: green = used (gateway group, rule, route, DNS, default gateway) and on,
+			   yellow = on but unused, red = off */
+			$used = vcm_gateway_usage($t['gw_name']);
+			$lc = !$s['enabled'] ? 'red' : ($used ? 'green' : 'yellow');
+			$ltip = $used ? vcm_t('Used by: %s', implode('; ', $used)) : vcm_t('Not used by any gateway group, rule, route or DNS server.');
+			$light = '<i class="fa-solid fa-circle vcm-light-' . $lc . '" style="color: ' .
+				array('green' => '#5cb85c', 'yellow' => '#f0ad4e', 'red' => '#d9534f')[$lc] . '; margin-right: 0.4em;" title="' . $h($ltip) . '"></i>';
 			/* objects changed outside the package (concept: detection of manual changes) */
 			$manual = '';
 			$diff = vcm_soll_diff($t);
@@ -514,7 +521,7 @@ $badge = function ($cls, $text) use ($h) {
 			$id = $h($t['id']); ?>
 				<tr>
 					<td><input type="checkbox" class="vcm-sel" name="ids[]" value="<?=$id?>"></td>
-					<td><strong><?=$h($t['gw_name'])?></strong><br><small><?=$h($t['descr'] ?? '')?></small><?=($s['server'] !== '') ? '<br><small>' . $h($s['server']) . '</small>' : ''?><?=$manual?></td>
+					<td><?=$light?><strong><?=$h($t['gw_name'])?></strong><br><small><?=$h($t['descr'] ?? '')?></small><?=($s['server'] !== '') ? '<br><small>' . $h($s['server']) . '</small>' : ''?><?=$manual?></td>
 					<td><?=$h(trim(($t['city'] ?? '') . (($t['country'] ?? '') !== '' ? ' (' . $t['country'] . ')' : '')))?></td>
 					<td><?=$tun?></td>
 					<td><?=$gwst?></td>
@@ -540,6 +547,9 @@ endforeach; ?>
 		</table>
 	</div>
 </div>
+<p class="help-block"><i class="fa-solid fa-circle" style="color: #5cb85c"></i> <?=vcm_t('green: used and on')?> &nbsp;
+	<i class="fa-solid fa-circle" style="color: #f0ad4e"></i> <?=vcm_t('yellow: on, but not used')?> &nbsp;
+	<i class="fa-solid fa-circle" style="color: #d9534f"></i> <?=vcm_t('red: off')?> &nbsp; <?=vcm_t('(mouse over the dot: where it is used)')?></p>
 <nav class="action-buttons">
 	<span class="help-inline"><?=vcm_t('Selected tunnels:')?></span>
 	<button type="submit" name="bulk" value="monitor" class="btn btn-sm btn-default"><i class="fa-solid fa-heart-pulse icon-embed-btn"></i><?=vcm_t('Monitor IP')?></button>

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.7 – 2026-12-04
+
+- Overview: a traffic light before each gateway name. Green = used (gateway
+  group, also as default gateway, firewall rule, static route, DNS server or
+  default gateway) and on; yellow = on, but not used; red = off. The mouse
+  over the dot lists where the tunnel is used.
+
 ## 0.7.6 – 2026-12-04
 
 - New default name templates with an underscore before the location:

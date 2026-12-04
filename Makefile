@@ -5,7 +5,7 @@
 # files/pkg-deinstall.in; here files/ mirrors the installed file system.
 
 PORTNAME=	pfSense-pkg-VPNClientManager
-PORTVERSION=	0.7.6
+PORTVERSION=	0.7.7
 CATEGORIES=	security
 MASTER_SITES=	# empty
 DISTFILES=	# empty
