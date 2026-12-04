@@ -70,3 +70,292 @@ function vcm_paths_execute($plan, $msg) {
 	vcm_reload_step($err, 'services_unbound_configure', false);
 	return array('ok' => true, 'reload_errors' => $err);
 }
+
+/* ---------- actions on tunnels ---------- */
+
+/*
+ * Plan for enable|disable|delete of tunnels $tids. Blocked tunnels are left
+ * out and named in 'blocked' (tid => reasons); 'switch' (tid => other tid)
+ * offers to switch off the other active tunnel with the same WireGuard
+ * address ($opts['switch'] = true does it). 'done' = tunnels in the plan.
+ */
+function vcm_action_plan($action, $tids, $opts = array()) {
+	$plan = array('errors' => array(), 'changes' => array(), 'paths' => array(), 'deletes' => array(), 'tunnels' => array(),
+		'tunnels_delete' => array(), 'reload' => array('wg' => array(), 'wg_down' => array(), 'ovpn' => array(),
+		'ovpn_delete' => array(), 'if' => array(), 'if_down' => array()), 'blocked' => array(), 'switch' => array(), 'done' => array());
+	$st = array(
+		'ifs' => (array)config_get_path('interfaces', array()),
+		'wgt' => array_values((array)config_get_path('installedpackages/wireguard/tunnels/item', array())),
+		'wgp' => array_values((array)config_get_path('installedpackages/wireguard/peers/item', array())),
+		'ovc' => array_values((array)config_get_path('openvpn/openvpn-client', array())),
+		'gws' => array_values((array)config_get_path('gateways/gateway_item', array())),
+		'nat' => array_values((array)config_get_path('nat/outbound/rule', array())),
+		'cert' => array_values((array)config_get_path('cert', array())),
+		'ca' => array_values((array)config_get_path('ca', array())),
+	);
+	$orig = $st;
+	$active_addr = array();
+
+	foreach (array_values(array_unique($tids)) as $tid) {
+		$t = vcm_tunnel((string)$tid);
+		if ($t === null) {
+			$plan['blocked'][(string)$tid] = array(vcm_t('Unknown tunnel.'));
+			continue;
+		}
+		$why = array();
+		$before = count($plan['changes']);
+		if ($action === 'disable') {
+			$why = vcm_gateway_usage($t['gw_name']);
+			if (!$why) {
+				vcm_tunnel_switch($plan, $st, $t, false);
+			}
+		} elseif ($action === 'enable') {
+			if (!vcm_owned($st, $t)['if']) {
+				$why[] = vcm_t('The interface of this tunnel is missing or was changed outside the package.');
+			} elseif ($t['type'] === 'wg') {
+				$ip = explode('/', (string)($t['wg_address'] ?? ''))[0];
+				$others = array();
+				foreach ($st['ifs'] as $k => $i) {
+					if ($k !== $t['if_key'] && isset($i['enable']) && $ip !== '' && (string)($i['ipaddr'] ?? '') === $ip) {
+						$others[] = $k;
+					}
+				}
+				if (isset($active_addr[$ip])) {
+					$why[] = vcm_t('Another tunnel with address %s is switched on in the same action.', $ip);
+				}
+				foreach ($others as $k) {
+					$o = vcm_tunnel_by_object('if', $k);
+					if ($o === null) {
+						$why[] = vcm_t('Address %1$s is used by interface %2$s, which is not managed by this package.', $ip, vcm_if_label($k));
+						continue;
+					}
+					$plan['switch'][$t['id']] = $o['id'];
+					if (empty($opts['switch'])) {
+						$why[] = vcm_t('Tunnel %1$s with the same address %2$s is active. Switch: deactivate it and activate this one.', $o['gw_name'], $ip);
+						continue;
+					}
+					foreach (vcm_gateway_usage($o['gw_name']) as $u) {
+						$why[] = vcm_t('%1$s cannot be deactivated: %2$s', $o['gw_name'], $u);
+					}
+				}
+				if (!$why) {
+					foreach ($others as $k) {
+						vcm_tunnel_switch($plan, $st, vcm_tunnel_by_object('if', $k), false);
+					}
+					$active_addr[$ip] = true;
+				}
+			}
+			if (!$why) {
+				vcm_tunnel_switch($plan, $st, $t, true);
+			}
+		} elseif ($action === 'delete') {
+			$why = array_merge(vcm_gateway_usage($t['gw_name']), vcm_interface_usage($t['if_key'], $t['id']));
+			if (!$why) {
+				vcm_tunnel_remove($plan, $st, $t);
+			}
+		}
+		if ($why) {
+			$plan['blocked'][$t['id']] = $why;
+			array_splice($plan['changes'], $before);
+		} elseif (count($plan['changes']) > $before) {
+			$plan['done'][] = $t['id'];
+		}
+	}
+
+	if (!$plan['done']) {
+		$plan['errors'][] = $plan['blocked'] ? vcm_t('None of the selected tunnels can be changed.') : vcm_t('Nothing to change.');
+		$plan['changes'] = array();
+		return $plan;
+	}
+	/* changed lists become config paths */
+	$map = array('wgt' => 'installedpackages/wireguard/tunnels/item', 'wgp' => 'installedpackages/wireguard/peers/item',
+		'ovc' => 'openvpn/openvpn-client', 'gws' => 'gateways/gateway_item', 'nat' => 'nat/outbound/rule', 'cert' => 'cert', 'ca' => 'ca');
+	foreach ($map as $k => $path) {
+		if ($st[$k] !== $orig[$k]) {
+			$plan['paths'][$path] = array_values($st[$k]);
+		}
+	}
+	foreach ($st['ifs'] as $k => $i) {
+		if (($orig['ifs'][$k] ?? null) !== $i) {
+			$plan['paths']["interfaces/{$k}"] = $i;
+		}
+	}
+	foreach (array_keys($orig['ifs']) as $k) {
+		if (!isset($st['ifs'][$k])) {
+			$plan['deletes'][] = "interfaces/{$k}";
+		}
+	}
+	foreach ($plan['reload'] as $k => $v) {
+		if ($k !== 'ovpn' && $k !== 'ovpn_delete') {
+			$plan['reload'][$k] = array_values(array_unique($v));
+		}
+	}
+	return $plan;
+}
+
+/* Which objects of tunnel $t exist and still belong to it (list indexes or null) */
+function vcm_owned($st, $t) {
+	$tid = $t['id'];
+	$wg = ($t['type'] === 'wg');
+	$realif = $wg ? (string)($t['wg_name'] ?? '') : 'ovpnc' . ($t['ovpn_vpnid'] ?? '');
+	$o = array('if' => (isset($st['ifs'][$t['if_key']]) && ($st['ifs'][$t['if_key']]['if'] ?? '') === $realif), 'tun' => null, 'gw' => null);
+	if ($wg) {
+		$i = vcm_list_index($st['wgt'], 'name', $t['wg_name'] ?? '');
+		$o['tun'] = ($i !== null && vcm_marker_parse((string)($st['wgt'][$i]['descr'] ?? '')) === $tid) ? $i : null;
+	} else {
+		$i = vcm_list_index($st['ovc'], 'vpnid', $t['ovpn_vpnid'] ?? '');
+		$o['tun'] = ($i !== null && vcm_marker_parse((string)($st['ovc'][$i]['description'] ?? '')) === $tid) ? $i : null;
+	}
+	$i = vcm_list_index($st['gws'], 'name', $t['gw_name']);
+	$o['gw'] = ($i !== null && vcm_marker_parse((string)($st['gws'][$i]['descr'] ?? '')) === $tid && ($st['gws'][$i]['interface'] ?? '') === $t['if_key']) ? $i : null;
+	return $o;
+}
+
+/* Switches tunnel $t (and its gateway and own NAT rules) on or off in state $st */
+function vcm_tunnel_switch(&$plan, &$st, $t, $on) {
+	$o = vcm_owned($st, $t);
+	$act = $on ? 'enable' : 'disable';
+	$ch = function ($kind, $label) use (&$plan, $act) {
+		$plan['changes'][] = array('kind' => $kind, 'action' => $act, 'label' => $label, 'detail' => '');
+	};
+	$ifk = $t['if_key'];
+	if ($o['if'] && isset($st['ifs'][$ifk]['enable']) !== $on) {
+		if ($on) {
+			$st['ifs'][$ifk]['enable'] = '';
+			$plan['reload']['if'][] = $ifk;
+		} else {
+			unset($st['ifs'][$ifk]['enable']);
+			$plan['reload']['if_down'][] = $ifk;
+		}
+		$ch('interface', $st['ifs'][$ifk]['descr'] ?? $ifk);
+	}
+	if ($o['tun'] !== null) {
+		if ($t['type'] === 'wg') {
+			$want = $on ? 'yes' : 'no';
+			if (($st['wgt'][$o['tun']]['enabled'] ?? 'yes') !== $want) {
+				$st['wgt'][$o['tun']]['enabled'] = $want;
+				$plan['reload'][$on ? 'wg' : 'wg_down'][] = $t['wg_name'];
+				$ch('wg_tunnel', $t['wg_name']);
+			}
+		} elseif (isset($st['ovc'][$o['tun']]['disable']) === $on) {
+			if ($on) {
+				unset($st['ovc'][$o['tun']]['disable']);
+			} else {
+				$st['ovc'][$o['tun']]['disable'] = true;
+			}
+			$plan['reload']['ovpn'][] = $st['ovc'][$o['tun']];
+			$ch('ovpn_client', $st['ovc'][$o['tun']]['server_addr'] ?? $t['ovpn_vpnid']);
+		}
+	}
+	if ($o['gw'] !== null && isset($st['gws'][$o['gw']]['disabled']) === $on) {
+		if ($on) {
+			unset($st['gws'][$o['gw']]['disabled']);
+		} else {
+			$st['gws'][$o['gw']]['disabled'] = '';
+		}
+		$ch('gateway', $t['gw_name']);
+	}
+	foreach ($st['nat'] as $k => $r) {
+		if (($r['interface'] ?? '') === $ifk && vcm_marker_parse((string)($r['descr'] ?? '')) === $t['id'] && isset($r['disabled']) === $on) {
+			if ($on) {
+				unset($st['nat'][$k]['disabled']);
+			} else {
+				$st['nat'][$k]['disabled'] = '';
+			}
+			$ch('nat_rule', (string)$r['descr']);
+		}
+	}
+}
+
+/* Removes all objects of tunnel $t that still belong to it from state $st */
+function vcm_tunnel_remove(&$plan, &$st, $t) {
+	$o = vcm_owned($st, $t);
+	$tid = $t['id'];
+	$ch = function ($kind, $action, $label, $detail = '') use (&$plan) {
+		$plan['changes'][] = array('kind' => $kind, 'action' => $action, 'label' => $label, 'detail' => $detail);
+	};
+	$keep = vcm_t('changed outside the package, stays');
+	foreach ($st['nat'] as $k => $r) {
+		if (($r['interface'] ?? '') === $t['if_key'] && vcm_marker_parse((string)($r['descr'] ?? '')) === $tid) {
+			unset($st['nat'][$k]);
+			$ch('nat_rule', 'remove', (string)$r['descr']);
+		}
+	}
+	$st['nat'] = array_values($st['nat']);
+	if ($o['gw'] !== null) {
+		array_splice($st['gws'], $o['gw'], 1);
+		$ch('gateway', 'remove', $t['gw_name']);
+	} elseif (vcm_list_index($st['gws'], 'name', $t['gw_name']) !== null) {
+		$ch('gateway', 'keep', $t['gw_name'], $keep);
+	}
+	if ($o['if']) {
+		$ch('interface', 'remove', $st['ifs'][$t['if_key']]['descr'] ?? $t['if_key'], $t['if_key']);
+		unset($st['ifs'][$t['if_key']]);
+		$plan['reload']['if_down'][] = $t['if_key'];
+	} elseif (isset($st['ifs'][$t['if_key']])) {
+		$ch('interface', 'keep', $st['ifs'][$t['if_key']]['descr'] ?? $t['if_key'], $keep);
+	}
+	if ($t['type'] === 'wg') {
+		if ($o['tun'] !== null) {
+			array_splice($st['wgt'], $o['tun'], 1);
+			$st['wgp'] = array_values(array_filter($st['wgp'], function ($p) use ($t) {
+				return ($p['tun'] ?? '') !== $t['wg_name'];
+			}));
+			$plan['reload']['wg_down'][] = $t['wg_name'];
+			$ch('wg_tunnel', 'remove', $t['wg_name']);
+		}
+	} elseif ($o['tun'] !== null) {
+		$c = $st['ovc'][$o['tun']];
+		array_splice($st['ovc'], $o['tun'], 1);
+		$plan['reload']['ovpn_delete'][] = $c;
+		$ch('ovpn_client', 'remove', (string)($c['server_addr'] ?? ''), (string)($c['description'] ?? ''));
+		/* own certificate, if no other client uses it */
+		$cr = (string)($c['certref'] ?? '');
+		$ci = ($cr !== '') ? vcm_list_index($st['cert'], 'refid', $cr) : null;
+		if ($ci !== null && vcm_marker_parse((string)($st['cert'][$ci]['descr'] ?? '')) === $tid && vcm_list_index($st['ovc'], 'certref', $cr) === null) {
+			$ch('cert', 'remove', (string)$st['cert'][$ci]['descr']);
+			array_splice($st['cert'], $ci, 1);
+		}
+		/* CA created by the package, if nothing uses it any more */
+		$ar = (string)($c['caref'] ?? '');
+		$ai = ($ar !== '') ? vcm_list_index($st['ca'], 'refid', $ar) : null;
+		if ($ai !== null && vcm_marker_parse((string)($st['ca'][$ai]['descr'] ?? '')) !== null &&
+		    vcm_list_index($st['ovc'], 'caref', $ar) === null && vcm_list_index($st['cert'], 'caref', $ar) === null &&
+		    vcm_list_index((array)config_get_path('openvpn/openvpn-server', array()), 'caref', $ar) === null) {
+			$ch('ca', 'remove', (string)$st['ca'][$ai]['descr']);
+			array_splice($st['ca'], $ai, 1);
+		}
+	}
+	$plan['tunnels_delete'][] = $tid;
+	$ch('tunnel', 'remove', $t['gw_name'], (string)($t['descr'] ?? ''));
+}
+
+/* Restarts tunnels without changing the config. Returns array(restarted, errors). */
+function vcm_restart($tids) {
+	$res = array('restarted' => array(), 'errors' => array());
+	foreach ($tids as $tid) {
+		$t = vcm_tunnel((string)$tid);
+		if ($t === null) {
+			continue;
+		}
+		if (!isset(((array)config_get_path("interfaces/{$t['if_key']}", array()))['enable'])) {
+			$res['errors'][] = vcm_t('%s is deactivated and was not restarted.', $t['gw_name']);
+			continue;
+		}
+		$err = array();
+		if ($t['type'] === 'wg') {
+			$cmds = array();
+			vcm_reload_step($err, 'wg_ifconfig_if_updown', $t['wg_name'], false, $cmds);
+			vcm_reload_step($err, 'wg_tunnel_sync', array($t['wg_name']), false);
+			vcm_reload_step($err, 'interface_configure', $t['if_key'], false);
+		} else {
+			vcm_reload_step($err, 'openvpn_restart_by_vpnid', 'client', $t['ovpn_vpnid']);
+		}
+		if ($err) {
+			$res['errors'] = array_merge($res['errors'], $err);
+		} else {
+			$res['restarted'][] = $t['id'];
+		}
+	}
+	return $res;
+}
