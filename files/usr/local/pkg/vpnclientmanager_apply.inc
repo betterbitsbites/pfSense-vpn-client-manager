@@ -420,39 +420,21 @@ function vcm_batch_execute($b) {
 	if ($plan['errors']) {
 		return $res;
 	}
-	foreach ($plan['paths'] as $path => $value) {
-		config_set_path($path, $value);
-	}
 	$max = (int)config_get_path(VCM_CFG . '/counters/t', 0);
 	foreach ($plan['tunnels'] as $t) {
-		vcm_tunnel_save($t);
 		$res['tunnels'][] = $t['id'];
 		$max = max($max, (int)substr($t['id'], 1));
 	}
-	config_set_path(VCM_CFG . '/counters/t', (string)$max);
-	vcm_entry_set_fields($plan['entry']['id'], $plan['entry']);
-	write_config(vcm_t('VPN Client Manager: %d tunnels created or updated', count($plan['tunnels'])));
-	vcm_batch_delete($b['id']);
+	$entry = $plan['entry'];
+	$bid = $b['id'];
+	$plan['before_write'] = function () use ($max, $entry, $bid) {
+		config_set_path(VCM_CFG . '/counters/t', (string)$max);
+		vcm_entry_set_fields($entry['id'], $entry);
+		/* gone before the reloads: a second click creates nothing */
+		vcm_batch_delete($bid);
+	};
+	$x = vcm_paths_execute($plan, vcm_t('VPN Client Manager: %d tunnels created or updated', count($plan['tunnels'])));
 	$res['ok'] = true;
-
-	$err = &$res['reload_errors'];
-	if ($plan['reload']['wg']) {
-		vcm_reload_step($err, 'wg_resync');
-		if (vcm_call('wg_is_service_running')) {
-			vcm_reload_step($err, 'wg_tunnel_sync', $plan['reload']['wg'], true);
-		} else {
-			vcm_reload_step($err, 'wg_service_fpm_restart');
-		}
-	}
-	foreach ($plan['reload']['ovpn'] as $c) {
-		vcm_reload_step($err, 'openvpn_resync', 'client', $c);
-	}
-	foreach ($plan['reload']['if'] as $ifk) {
-		vcm_reload_step($err, 'interface_configure', $ifk, false);
-	}
-	vcm_reload_step($err, 'setup_gateways_monitor');
-	vcm_reload_step($err, 'system_routing_configure');
-	vcm_reload_step($err, 'filter_configure');
-	vcm_reload_step($err, 'services_unbound_configure', false);
+	$res['reload_errors'] = $x['reload_errors'];
 	return $res;
 }

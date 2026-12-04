@@ -174,7 +174,8 @@ class Form {
 /* pfSense reload functions: only logged (tests) */
 foreach (array('wg_resync', 'wg_tunnel_sync', 'wg_service_fpm_restart', 'openvpn_resync', 'interface_configure',
 	'setup_gateways_monitor', 'system_routing_configure', 'filter_configure', 'mark_subsystem_dirty', 'send_event',
-	'services_unbound_configure', 'clear_subsystem_dirty') as $__fn) {
+	'services_unbound_configure', 'clear_subsystem_dirty', 'openvpn_restart_by_vpnid', 'openvpn_delete',
+	'interface_bring_down', 'wg_ifconfig_if_updown') as $__fn) {
 	if (getenv('NO_WG') && strpos($__fn, 'wg_') === 0) {
 		continue;
 	}
@@ -194,4 +195,36 @@ function return_gateways_array($disabled = false, $localhost = false, $inactive 
 		$out[$g['name']] = $g;
 	}
 	return $out;
+}
+
+/* Status sources (tests): env GW_STATUS = "name:status:delay:loss;…",
+   OVPN_UP = "1" (every enabled client connected), WG_HANDSHAKE = "tun_wgN:unixtime;…" */
+function return_gateways_status($byname = false) {
+	$out = array();
+	foreach (array_filter(explode(';', (string)getenv('GW_STATUS'))) as $x) {
+		list($n, $st, $d, $l) = array_pad(explode(':', $x), 4, '');
+		$out[$n] = array('name' => $n, 'status' => $st, 'delay' => $d . 'ms', 'loss' => $l . '%', 'monitorip' => '');
+	}
+	return $out;
+}
+function openvpn_get_active_clients() {
+	$out = array();
+	foreach ((array)config_get_path('openvpn/openvpn-client', array()) as $c) {
+		if (isset($c['disable'])) {
+			continue;
+		}
+		$up = (getenv('OVPN_UP') === '1');
+		$out[] = array('vpnid' => $c['vpnid'], 'state' => $up ? 'CONNECTED' : '', 'status' => $up ? 'Connected' : 'down');
+	}
+	return $out;
+}
+if (!getenv('NO_WG')) {
+	function wg_get_status($json = false) {
+		$out = array();
+		foreach (array_filter(explode(';', (string)getenv('WG_HANDSHAKE'))) as $x) {
+			list($tun, $ts) = explode(':', $x);
+			$out[$tun] = array('status' => 'up', 'peers' => array('pk' => array('latest_handshake' => $ts)));
+		}
+		return $out;
+	}
 }

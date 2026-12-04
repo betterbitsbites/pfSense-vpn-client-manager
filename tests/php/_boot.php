@@ -2,7 +2,7 @@
 /* Shared bootstrap for the tests: stubs and test copies from tests/.work */
 $W = getenv('VCM_W') ?: __DIR__ . '/../.work';
 require_once("$W/guiconfig.inc");
-foreach (array('vpnclientmanager_i18n.inc', 'vpnclientmanager.inc', 'vpnclientmanager_locations.inc', 'vpnclientmanager_import.inc', 'vpnclientmanager_build.inc', 'vpnclientmanager_nat.inc', 'vpnclientmanager_apply.inc') as $__f) {
+foreach (array('vpnclientmanager_i18n.inc', 'vpnclientmanager.inc', 'vpnclientmanager_locations.inc', 'vpnclientmanager_import.inc', 'vpnclientmanager_build.inc', 'vpnclientmanager_nat.inc', 'vpnclientmanager_apply.inc', 'vpnclientmanager_status.inc', 'vpnclientmanager_guard.inc', 'vpnclientmanager_actions.inc') as $__f) {
 	if (is_readable("$W/$__f")) {
 		require_once("$W/$__f");
 	}
@@ -54,4 +54,34 @@ function render_page($page, $post = array(), $get = array(), $config = null, $en
 		@unlink($tf);
 	}
 	return (string)$out;
+}
+
+/*
+ * Test setup: provider p1, entry e1 (OpenVPN credentials, validity 300 days),
+ * WAN gateway and two created tunnels: t1 = WireGuard de-fra (tun_wg0, opt3,
+ * GW_WVPNFRA_PRIV), t2 = OpenVPN us_nyc (vpnid 1, opt4, GW_OVPNNYC_PRIV),
+ * both with NAT rules for lan and opt1. Returns the execute result.
+ */
+function vcm_test_two_tunnels($files = array('de-fra.conf', 'us_nyc.ovpn'), $monitor = '') {
+	$F = __DIR__ . '/fixtures';
+	ob_start();
+	vcm_provider_save(array('name' => 'Privado', 'short' => 'PRIV'));
+	vcm_entry_save(array('provider' => 'p1', 'suffix' => 'Home', 'last_vlans' => 'lan', 'ovpn_user' => 'u1', 'ovpn_pass' => 'pw1', 'key_validity_days' => '300'));
+	config_set_path('gateways/gateway_item', array(array('name' => 'GW_WANDVB', 'interface' => 'wan', 'gateway' => 'dynamic')));
+	$up = array();
+	foreach ($files as $n) {
+		$up[] = array('name' => $n, 'content' => file_get_contents("$F/$n"));
+	}
+	$b = vcm_batch_create('e1', $up);
+	foreach ($b['rows'] as $i => $r) {
+		$b['rows'][$i]['include'] = true;
+		$b['rows'][$i]['monitor'] = $monitor;
+	}
+	$b['options']['vlans'] = array('lan', 'opt1');
+	$b['options']['key_validity_days'] = '300';
+	vcm_batch_save($b);
+	$res = vcm_batch_execute($b);
+	ob_end_clean();
+	$GLOBALS['vcm_call_log'] = array();
+	return $res;
 }
