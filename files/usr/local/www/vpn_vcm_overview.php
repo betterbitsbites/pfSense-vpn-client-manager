@@ -378,10 +378,21 @@ $badge = function ($cls, $text) use ($h) {
 					$key .= '<br>' . $badge('warning', vcm_t('expires in %d days', $s['key_expires_in']));
 				}
 			}
+			/* objects changed outside the package (concept: detection of manual changes) */
+			$manual = '';
+			$diff = vcm_soll_diff($t);
+			if ($diff) {
+				$pn = vcm_soll_part_names();
+				$manual = '<br>' . $badge('warning', vcm_t('manually changed')) . '<br><small>' . $h(implode('; ', array_map(function ($part, $d) use ($pn) {
+					return ($pn[$part] ?? $part) . ': ' . implode(', ', array_map(function ($x) use ($part) {
+						return vcm_soll_field_label($part, $x[0]);
+					}, $d));
+				}, array_keys($diff), $diff))) . '</small>';
+			}
 			$id = $h($t['id']); ?>
 				<tr<?=$s['enabled'] ? '' : ' class="text-muted"'?>>
 					<td><input type="checkbox" class="vcm-sel" name="ids[]" value="<?=$id?>"></td>
-					<td><strong><?=$h($t['gw_name'])?></strong><br><small><?=$h($t['descr'] ?? '')?></small></td>
+					<td><strong><?=$h($t['gw_name'])?></strong><br><small><?=$h($t['descr'] ?? '')?></small><?=$manual?></td>
 					<td><?=$h(trim(($t['city'] ?? '') . (($t['country'] ?? '') !== '' ? ' (' . $t['country'] . ')' : '')))?></td>
 					<td><?=$tun?></td>
 					<td><?=$gwst?></td>

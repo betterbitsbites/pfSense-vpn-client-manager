@@ -289,6 +289,7 @@ function vcm_dict_de() {
 		'Managed tunnels' => 'Verwaltete Tunnel',
 		'Manual changes of tunnels to update' => 'Manuelle Änderungen an zu aktualisierenden Tunneln',
 		'manual version kept: %s' => 'manuelle Version behalten: %s',
+		'manually changed' => 'manuell geändert',
 		'missing' => 'fehlt',
 		'missing on %s' => 'fehlt bei %s',
 		'missing: %s' => 'fehlt: %s',
