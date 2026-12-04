@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.7.0 – 2026-12-04
+
+Phase 7: credentials and keys.
+
+- Entry form: a changed OpenVPN user name or password, or a new shared
+  WireGuard key, is written into all tunnels of the entry after a
+  confirmation page that lists the changed objects; the tunnels are
+  restarted. WireGuard tunnels with an own key stay unchanged. New secrets
+  wait between form and confirmation in a stash file (0600, 24 h), never in
+  the page. The package's target state takes over the new values, so no
+  "manually changed" mark appears.
+- Key warning per entry (off by default): "renew the key" after a number of
+  days, or "expires on" from 14 days before / "expired on" after the expiry
+  date, as a label in the overview.
+- Provider values by URL: "Fetch provider values now" in the settings and by
+  cron after the update interval; the downloaded list overlays the built-in
+  values per provider, an invalid list or error page changes nothing. The
+  cron job now also runs when only a provider values URL is set.
+
 ## 0.6.4 – 2026-12-04
 
 - Overview: the server address with port (WireGuard endpoint, OpenVPN

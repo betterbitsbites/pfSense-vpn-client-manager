@@ -6,13 +6,28 @@ Tunnel, Interface, Gateway (mit Monitor-IP) und Outbound-NAT, inklusive
 sauberem Entfernen. English: [README.md](README.md). Konzept:
 [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Stand: Version 0.6.0 (Phase 6 von 8).** Das Paket importiert
+> **Stand: Version 0.7.0 (Phase 7 von 8).** Das Paket importiert
 > Anbieter-Dateien, legt die Tunnel nach einer Bestätigung an, verwaltet sie
-> in einer Übersicht, vergibt Monitor-IPs aus einem Pool und erkennt
-> Änderungen von Hand. Pflege von Zugangsdaten und Schlüsseln folgt in der
-> nächsten Phase ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
+> in einer Übersicht, vergibt Monitor-IPs aus einem Pool, erkennt Änderungen
+> von Hand und pflegt Zugangsdaten und Schlüssel. Ein Leak-Check folgt in der
+> letzten Phase ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## Was 0.6.0 enthält
+## Was 0.7.0 enthält
+
+- **Neue Zugangsdaten** (Reiter *Anbieter*, Eintrag bearbeiten): Ein
+  geänderter OpenVPN-Benutzername oder -Passwort oder ein neuer gemeinsamer
+  WireGuard-Schlüssel (angeboten, wenn alle WireGuard-Dateien des Eintrags
+  denselben Schlüssel hatten, z. B. Mullvad) wird nach einer Bestätigung mit
+  Liste in alle Tunnel des Eintrags geschrieben; die Tunnel starten neu.
+  Tunnel mit eigenem Schlüssel bleiben unverändert (Erneuerung über den
+  Import neuer Dateien). Geheimnisse erscheinen nie auf einer Seite.
+- **Schlüssel-Warnung** pro Eintrag (standardmäßig aus): nach einer Anzahl
+  Tage seit Import oder Änderung des Schlüssels oder ab 14 Tage vor einem
+  Ablaufdatum; als Label in der Übersicht.
+- **Anbieterwerte per URL** (Reiter *Einstellungen*): Eine Liste im Format
+  der eingebauten wird sofort oder per Cron nach dem Update-Intervall
+  abgerufen und überlagert die eingebauten Werte pro Anbieter; eine ungültige
+  Liste ändert nichts.
 
 - **Manuelle Änderungen:** Das Paket merkt sich den Sollzustand jedes
   Objekts, das es angelegt hat (WireGuard-Tunnel und -Peer bzw.

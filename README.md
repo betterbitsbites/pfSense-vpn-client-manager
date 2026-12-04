@@ -6,13 +6,26 @@ imported server it creates the tunnel, interface, gateway (with monitor IP) and
 outbound NAT rules, and it removes them cleanly again.
 German: [README.de.md](README.de.md). Concept: [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Status: version 0.6.0 (phase 6 of 8).** The package imports provider
+> **Status: version 0.7.0 (phase 7 of 8).** The package imports provider
 > files, creates the tunnels after a confirmation, manages them in an
-> overview, hands out monitor IPs from a pool and detects manual changes.
-> Credentials and key maintenance follow in the next phase
+> overview, hands out monitor IPs from a pool, detects manual changes and
+> maintains credentials and keys. A leak check follows in the last phase
 > ([roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## What is there in 0.6.0
+## What is there in 0.7.0
+
+- **New credentials** (tab *Providers*, edit an entry): a changed OpenVPN
+  user name or password, or a new shared WireGuard key (offered when all
+  WireGuard files of the entry had the same key, e.g. Mullvad), is written
+  into all tunnels of the entry after a confirmation that lists them; the
+  tunnels are restarted. Tunnels with an own key are left alone (renew them by
+  importing new files). Secrets never appear in a page.
+- **Key warning** per entry (off by default): after a number of days since
+  the key was imported or changed, or from 14 days before an expiry date; a
+  label in the overview.
+- **Provider values by URL** (tab *Settings*): a list in the format of the
+  built-in one is fetched now or by cron after the update interval and
+  overlays the built-in values per provider; an invalid list changes nothing.
 
 - **Manual changes:** the package remembers the target state of every object
   it made (WireGuard tunnel and peer or OpenVPN client, interface, gateway,
