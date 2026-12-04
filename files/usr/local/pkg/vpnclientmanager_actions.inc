@@ -128,7 +128,7 @@ function vcm_action_plan($action, $tids, $opts = array()) {
 		$why = array();
 		$before = count($plan['changes']);
 		if ($action === 'disable') {
-			$why = vcm_gateway_usage($t['gw_name']);
+			$why = array_merge(vcm_gateway_usage($t['gw_name']), vcm_monitor_usage(vcm_gateway_monitor_ip($t['gw_name'])));
 			if (!$why) {
 				vcm_tunnel_switch($plan, $st, $t, false);
 			}
@@ -178,7 +178,8 @@ function vcm_action_plan($action, $tids, $opts = array()) {
 				vcm_tunnel_switch($plan, $st, $t, true);
 			}
 		} elseif ($action === 'delete') {
-			$why = array_merge(vcm_gateway_usage($t['gw_name']), vcm_interface_usage($t['if_key'], $t['id']));
+			$why = array_merge(vcm_gateway_usage($t['gw_name']), vcm_monitor_usage(vcm_gateway_monitor_ip($t['gw_name'])),
+				vcm_interface_usage($t['if_key'], $t['id']));
 			if (!$why) {
 				vcm_tunnel_remove($plan, $st, $t);
 			}
@@ -238,6 +239,91 @@ function vcm_owned($st, $t) {
 	$i = vcm_list_index($st['gws'], 'name', $t['gw_name']);
 	$o['gw'] = ($i !== null && vcm_marker_parse((string)($st['gws'][$i]['descr'] ?? '')) === $tid && ($st['gws'][$i]['interface'] ?? '') === $t['if_key']) ? $i : null;
 	return $o;
+}
+
+/*
+ * Plan to assign or change monitor IPs: $assign = tid => IP, '' = next free
+ * IP of the monitoring pool. 'assign' holds the IPs that will be set.
+ * Refused: invalid IPs, IPs of other gateways, the gateway's own address,
+ * the same IP twice, and changing a monitor IP that rules use.
+ */
+function vcm_monitor_plan($assign) {
+	$plan = array('errors' => array(), 'changes' => array(), 'paths' => array(), 'tunnels' => array(), 'reload' => array(),
+		'assign' => array(), 'done' => array());
+	$gws = array_values((array)config_get_path('gateways/gateway_item', array()));
+	$usage = vcm_pool_usage();
+	$st = array('ifs' => (array)config_get_path('interfaces', array()), 'gws' => $gws,
+		'wgt' => array_values((array)config_get_path('installedpackages/wireguard/tunnels/item', array())),
+		'ovc' => array_values((array)config_get_path('openvpn/openvpn-client', array())));
+	$taken = array();
+	foreach ($assign as $tid => $ip) {
+		$ip = trim((string)$ip);
+		$t = vcm_tunnel((string)$tid);
+		if ($t === null) {
+			$plan['errors'][] = vcm_t('Unknown tunnel.');
+			continue;
+		}
+		$gi = vcm_owned($st, $t)['gw'];
+		if ($gi === null) {
+			$plan['errors'][] = vcm_t('%s: the gateway of this tunnel is missing or was changed outside the package.', $t['gw_name']);
+			continue;
+		}
+		$g = $gws[$gi];
+		if ($ip === '') {
+			$free = vcm_pool_free(array_merge($taken, array_values($assign)));
+			if (!$free) {
+				$plan['errors'][] = vcm_t('%s: the monitoring pool has no free monitor IP.', $t['gw_name']);
+				continue;
+			}
+			$ip = $free[0];
+		}
+		$old = vcm_gateway_monitor_ip($t['gw_name']);
+		$err = vcm_gateway_errors((string)($g['gateway'] ?? ''), $ip);
+		foreach ($usage[$ip] ?? array() as $u) {
+			if ($u['gw'] !== $t['gw_name']) {
+				$err[] = vcm_t('Monitor IP %1$s is used by gateway %2$s.', $ip, $u['gw']);
+			}
+		}
+		if (in_array($ip, $taken, true)) {
+			$err[] = vcm_t('Monitor IP %s is given twice.', $ip);
+		}
+		if ($old !== '' && $old !== $ip) {
+			foreach (vcm_monitor_usage($old) as $u) {
+				$err[] = vcm_t('%1$s: the old monitor IP cannot be changed: %2$s', $t['gw_name'], $u);
+			}
+		}
+		if ($err) {
+			foreach ($err as $e) {
+				$plan['errors'][] = (strpos($e, $t['gw_name']) === 0) ? $e : $t['gw_name'] . ': ' . $e;
+			}
+			continue;
+		}
+		$taken[] = $ip;
+		if ($old === $ip && !isset($g['monitor_disable']) && ($g['monitor'] ?? '') === $ip) {
+			continue;
+		}
+		$g['monitor'] = $ip;
+		unset($g['monitor_disable']);
+		$gws[$gi] = $g;
+		$t['monitor'] = $ip;
+		$plan['tunnels'][] = $t;
+		$plan['assign'][$t['id']] = $ip;
+		$plan['done'][] = $t['id'];
+		$plan['changes'][] = array('kind' => 'gateway', 'action' => 'update', 'label' => $t['gw_name'],
+			'detail' => vcm_t('Monitor IP: %1$s → %2$s', ($old !== '') ? $old : vcm_t('not monitored'), $ip));
+	}
+	if ($plan['errors']) {
+		$plan['changes'] = array();
+		$plan['tunnels'] = array();
+		$plan['assign'] = array();
+		return $plan;
+	}
+	if (!$plan['done']) {
+		$plan['errors'][] = vcm_t('Nothing to change.');
+		return $plan;
+	}
+	$plan['paths']['gateways/gateway_item'] = $gws;
+	return $plan;
 }
 
 /* Switches tunnel $t (and its gateway and own NAT rules) on or off in state $st */

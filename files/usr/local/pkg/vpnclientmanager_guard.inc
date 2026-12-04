@@ -154,3 +154,80 @@ function vcm_interface_usage($ifk, $tid) {
 	}
 	return $out;
 }
+
+/* Host aliases whose addresses contain $ip (also through nested aliases) */
+function vcm_aliases_with_ip($ip) {
+	$aliases = array();
+	foreach ((array)config_get_path('aliases/alias', array()) as $a) {
+		if (is_array($a) && in_array($a['type'] ?? '', array('host', 'network'), true)) {
+			$aliases[(string)($a['name'] ?? '')] = preg_split('/\s+/', trim((string)($a['address'] ?? '')), -1, PREG_SPLIT_NO_EMPTY);
+		}
+	}
+	$hit = array();
+	do {
+		$n = count($hit);
+		foreach ($aliases as $name => $addrs) {
+			if (isset($hit[$name])) {
+				continue;
+			}
+			foreach ($addrs as $x) {
+				if ($x === $ip || $x === "{$ip}/32" || isset($hit[$x])) {
+					$hit[$name] = true;
+					break;
+				}
+			}
+		}
+	} while (count($hit) > $n);
+	return array_keys($hit);
+}
+
+/*
+ * Where monitor IP $ip is used besides the gateway: firewall and port
+ * forward rules with it as source or destination, directly or through a host
+ * alias. pfSense routes a monitor IP through its gateway, so such rules
+ * change behaviour when the monitor IP goes away or changes.
+ */
+function vcm_monitor_usage($ip) {
+	$out = array();
+	if (!filter_var($ip, FILTER_VALIDATE_IP)) {
+		return $out;
+	}
+	$names = array_merge(array($ip, "{$ip}/32"), vcm_aliases_with_ip($ip));
+	$uses = function ($r) use ($names) {
+		foreach (array('source', 'destination') as $sd) {
+			$a = (string)($r[$sd]['address'] ?? '');
+			if ($a !== '' && in_array($a, $names, true)) {
+				return true;
+			}
+		}
+		return false;
+	};
+	foreach ((array)config_get_path('filter/rule', array()) as $i => $r) {
+		if (is_array($r) && $uses($r)) {
+			$out[] = vcm_rule_label($r, $i) . ' ' . vcm_t('(monitor IP %s)', $ip);
+		}
+	}
+	foreach ((array)config_get_path('nat/rule', array()) as $i => $r) {
+		if (is_array($r) && $uses($r)) {
+			$out[] = vcm_t('Port forward "%s"', trim((string)($r['descr'] ?? '')) ?: '#' . ($i + 1)) . ' ' . vcm_t('(monitor IP %s)', $ip);
+		}
+	}
+	return $out;
+}
+
+/* Effective monitor IP of gateway $name ('' = not monitored or unknown) */
+function vcm_gateway_monitor_ip($name) {
+	foreach ((array)config_get_path('gateways/gateway_item', array()) as $g) {
+		if (is_array($g) && ($g['name'] ?? '') === $name) {
+			if (isset($g['monitor_disable'])) {
+				return '';
+			}
+			foreach (array('monitor', 'gateway') as $f) {
+				if (filter_var($g[$f] ?? '', FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+					return (string)$g[$f];
+				}
+			}
+		}
+	}
+	return '';
+}

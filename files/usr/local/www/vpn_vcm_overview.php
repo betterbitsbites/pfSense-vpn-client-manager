@@ -38,6 +38,7 @@ $messages = array();
 $confirm = (is_string($_GET['confirm'] ?? null) && in_array($_GET['confirm'], $actions_ok, true)) ? $_GET['confirm'] : '';
 $confirm_ids = $valid_ids(explode(',', is_string($_GET['ids'] ?? null) ? $_GET['ids'] : ''));
 $switch = !empty($_GET['switch']);
+$monitor_ids = $valid_ids(explode(',', is_string($_GET['monitor'] ?? null) ? $_GET['monitor'] : ''));
 $result = null;
 $lan_all = vcm_lan_interfaces();
 $cover = (is_string($_GET['cover'] ?? null) && isset($lan_all[$_GET['cover']])) ? $_GET['cover'] : '';
@@ -84,9 +85,34 @@ if (isset($_POST['act']) || isset($_POST['bulk'])) {
 		foreach ($r['errors'] as $e) {
 			$messages[] = array('warning', $e);
 		}
+	} elseif ($act === 'monitor') {
+		pfSenseHeader('vpn_vcm_overview.php?monitor=' . implode(',', $ids));
+		exit;
 	} elseif (in_array($act, $actions_ok, true)) {
 		pfSenseHeader('vpn_vcm_overview.php?confirm=' . $act . '&ids=' . implode(',', $ids));
 		exit;
+	}
+} elseif ($monitor_ids && isset($_POST['execute_monitor'])) {
+	$assign = array();
+	foreach ($monitor_ids as $id) {
+		$v = $_POST['mon'][$id] ?? '';
+		$assign[$id] = is_string($v) ? trim($v) : '';
+	}
+	$plan = vcm_monitor_plan($assign);
+	if ($plan['errors']) {
+		foreach ($plan['errors'] as $e) {
+			$messages[] = array('danger', $e);
+		}
+	} else {
+		$list = implode(', ', array_map(function ($id) use ($plan) {
+			return vcm_tunnel($id)['gw_name'] . ' → ' . $plan['assign'][$id];
+		}, $plan['done']));
+		$result = vcm_paths_execute($plan, 'VPN Client Manager: ' . vcm_t('Monitor IP set: %s', $list));
+		$messages[] = array('success', vcm_t('Monitor IP set: %s', $list));
+		if ($result['reload_errors']) {
+			$messages[] = array('warning', vcm_t('The configuration was saved, but these parts could not be reloaded. Check them or reboot:') . ' ' . implode('; ', $result['reload_errors']));
+		}
+		$monitor_ids = array();
 	}
 } elseif ($confirm !== '' && isset($_POST['execute'])) {
 	$plan = vcm_action_plan($confirm, $confirm_ids, array('switch' => $switch));
@@ -112,6 +138,43 @@ include('head.inc');
 vcm_tabs('overview');
 foreach ($messages as $m) {
 	print_info_box($h($m[1]), $m[0], false);
+}
+
+/* ---------- monitor IPs ---------- */
+
+if ($monitor_ids) {
+	$free = vcm_pool_free();
+?>
+<form method="post" action="<?=$h('vpn_vcm_overview.php?monitor=' . implode(',', $monitor_ids))?>">
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Assign monitor IPs')?></h2></div>
+	<div class="panel-body table-responsive">
+		<table class="table table-condensed">
+			<thead><tr><th><?=vcm_t('Gateway')?></th><th><?=vcm_t('Current monitor IP')?></th><th><?=vcm_t('New monitor IP')?></th></tr></thead>
+			<tbody>
+<?php foreach ($monitor_ids as $id):
+	$t = vcm_tunnel($id);
+	$cur = vcm_gateway_monitor_ip($t['gw_name']); ?>
+				<tr>
+					<td><?=$h($t['gw_name'])?></td>
+					<td><?=($cur !== '') ? $h($cur) : '<span class="label label-warning">' . vcm_t('not monitored') . '</span>'?></td>
+					<td><input class="form-control input-sm" style="max-width: 14em" name="mon[<?=$h($id)?>]" value="" placeholder="<?=$h(vcm_t('next free pool IP'))?>"></td>
+				</tr>
+<?php endforeach; ?>
+			</tbody>
+		</table>
+		<p class="help-block"><?=$h(vcm_t('Leave empty to take the next free IP of the monitoring pool (%d free).', count($free)))?>
+			<?=vcm_t('pfSense routes the monitor IP through this gateway.')?></p>
+	</div>
+</div>
+<nav class="action-buttons">
+	<button type="submit" name="execute_monitor" value="1" class="btn btn-success"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Execute')?></button>
+	<a href="vpn_vcm_overview.php" class="btn btn-default"><i class="fa-solid fa-arrow-left icon-embed-btn"></i><?=vcm_t('Back to the overview')?></a>
+</nav>
+</form>
+<?php
+	include('foot.inc');
+	exit;
 }
 
 /* ---------- confirmation ---------- */
@@ -315,6 +378,7 @@ $badge = function ($cls, $text) use ($h) {
 					<td><?=$h($vl)?></td>
 					<td><?=$key?></td>
 					<td style="white-space: nowrap">
+						<button type="submit" class="btn btn-xs btn-default" name="act" value="monitor:<?=$id?>" title="<?=vcm_t('Monitor IP')?>"><i class="fa-solid fa-heart-pulse"></i></button>
 						<button type="submit" class="btn btn-xs btn-default" name="act" value="restart:<?=$id?>" title="<?=vcm_t('Restart')?>"><i class="fa-solid fa-arrows-rotate"></i></button>
 <?php if ($s['enabled']): ?>
 						<button type="submit" class="btn btn-xs btn-warning" name="act" value="disable:<?=$id?>" title="<?=vcm_t('Deactivate')?>"><i class="fa-solid fa-ban"></i></button>
@@ -333,6 +397,7 @@ endforeach; ?>
 </div>
 <nav class="action-buttons">
 	<span class="help-inline"><?=vcm_t('Selected tunnels:')?></span>
+	<button type="submit" name="bulk" value="monitor" class="btn btn-sm btn-default"><i class="fa-solid fa-heart-pulse icon-embed-btn"></i><?=vcm_t('Monitor IP')?></button>
 	<button type="submit" name="bulk" value="restart" class="btn btn-sm btn-default"><i class="fa-solid fa-arrows-rotate icon-embed-btn"></i><?=vcm_t('Restart')?></button>
 	<button type="submit" name="bulk" value="enable" class="btn btn-sm btn-success"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Activate')?></button>
 	<button type="submit" name="bulk" value="disable" class="btn btn-sm btn-warning"><i class="fa-solid fa-ban icon-embed-btn"></i><?=vcm_t('Deactivate')?></button>
