@@ -96,7 +96,7 @@ if ($act === 'provider') {
 	$section->addInput(new Form_Input('name', vcm_t('Name'), 'text', $p['name']))
 		->setHelp(vcm_t('E.g. Privado. Letters, digits and underscore. Becomes the first part of the entry names (Privado_Home).'));
 	$section->addInput(new Form_Input('short', vcm_t('Short name'), 'text', $p['short']))
-		->setHelp(vcm_t('2-6 letters or digits, used in gateway and interface names (e.g. PRIV in GW_WVPNFRA_PRIV). Leave empty for known providers to use the built-in short name.'));
+		->setHelp(vcm_t('2-6 letters or digits, used in gateway and interface names (e.g. PRIV in GWV4_WVPNFRA_PRIV). Leave empty for known providers to use the built-in short name.'));
 	$section->addInput(new Form_Input('pattern', vcm_t('Name pattern'), 'text', $p['pattern']))
 		->setHelp(vcm_t('Optional regular expression for the location in the file names of this provider, e.g. /^([a-z]{2})-([a-z]{3})/i (1st group = country, 2nd group = city code). Empty = built-in detection.'));
 	$section->addInput(new Form_Textarea('notes', vcm_t('Notes'), $p['notes']));

@@ -52,13 +52,14 @@ Gateway- und Interface-Namen folgen einem festen Schema. Es ist in den Einstellu
 
 | Objekt | Vorlage | Beispiel |
 | --- | --- | --- |
-| Gateway | `GW_{T}VPN{LOC}_{SHORT}` | `GW_WVPNFRA_PRIV`, `GW_OVPNAMS_PRIV` |
+| Gateway | `GWV4_{T}VPN{LOC}_{SHORT}` | `GWV4_WVPNFRA_PRIV`, `GWV4_OVPNAMS_PRIV` |
 | Interface | `I_{T}VPN{LOC}_{SHORT}` | `I_WVPNFRA_PRIV` |
 
+- `GWV4_`: In pfSense gehört jedes Gateway zu genau einer Adressfamilie. Steht die Familie im Namen, passt später ein IPv6-Gateway desselben Tunnels (`GWV6_…`) daneben, ohne dass etwas umbenannt werden muss. Bis 0.4.0 war `GW_` vorbelegt; bestehende Installationen behalten ihre gespeicherte Vorlage, und ein erneuter Import behält die Namen vorhandener Tunnel.
 - `{T}`: `W` für WireGuard, `O` für OpenVPN.
 - `{LOC}`: Standort-Kürzel aus der Erkennung (z. B. `FRA`); ist nur das Land bekannt, der Ländercode (z. B. `DE`).
 - `{SHORT}`: Kürzel des Anbieters (z. B. `PRIV` für Privado). Es wird beim Anbieter gespeichert und aus den bekannten Anbieterwerten vorbelegt.
-- Ist ein Name schon vergeben (z. B. zwei Server desselben Anbieters in Frankfurt → `GW_WVPNFRA_PRIV`), hängt das Tool eine Nummer an (`GW_WVPNFRA_PRIV2`). Der Name bleibt in der Vorschau editierbar.
+- Ist ein Name schon vergeben (z. B. zwei Server desselben Anbieters in Frankfurt → `GWV4_WVPNFRA_PRIV`), hängt das Tool eine Nummer an (`GWV4_WVPNFRA_PRIV2`). Der Name bleibt in der Vorschau editierbar.
 - Konvention außerhalb des Pakets: WAN-Gateways heißen `GW_WAN<Art>` (z. B. `GW_WANDVB`, `GW_WAN5G`), Interfaces allgemein `I_<Name>`. Das Paket legt keine WAN-Gateways an.
 
 ## Import-Ablauf

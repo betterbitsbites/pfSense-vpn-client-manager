@@ -31,7 +31,7 @@ $id = $m[1] ?? '';
 // preview_shows_rows
 $o = render_page('vpn_vcm_import.php', array(), array('batch' => $id), $cfg);
 check(!preg_match($bad, $o), 'preview renders');
-check(strpos($o, 'GW_WVPNFRA_PRIV') !== false && strpos($o, 'GW_OVPNNYC_PRIV') !== false && strpos($o, 'I_WVPNFRA_PRIV') !== false, 'preview shows names');
+check(strpos($o, 'GWV4_WVPNFRA_PRIV') !== false && strpos($o, 'GWV4_OVPNNYC_PRIV') !== false && strpos($o, 'I_WVPNFRA_PRIV') !== false, 'preview shows names');
 check(strpos($o, 'de-fra.conf') !== false && strpos($o, 'x.zip') !== false && strpos($o, 'ZIP') !== false, 'rejected file with reason');
 preg_match('/^PrivateKey = (.*)$/m', file_get_contents("$F/de-fra.conf"), $k);
 check(strpos($o, trim($k[1])) === false, 'private key not in page');
@@ -54,7 +54,7 @@ $post['city_code'][0] = 'AMS';
 $o = render_page('vpn_vcm_import.php', $post, array('batch' => $id), $cfg);
 check(strpos($o, "HEADER: Location: vpn_vcm_import.php?batch=$id") !== false, 'refresh redirects back');
 $o = render_page('vpn_vcm_import.php', array(), array('batch' => $id), $cfg);
-check(strpos($o, 'GW_WVPNAMS_PRIV') !== false, 'refresh changed location');
+check(strpos($o, 'GWV4_WVPNAMS_PRIV') !== false, 'refresh changed location');
 
 // cancel_deletes
 $o = render_page('vpn_vcm_import.php', array('cancel' => '1'), array('batch' => $id), $cfg);

@@ -31,14 +31,14 @@ check(strlen(vcm_sanitize_name(str_repeat('a', 40))) === 31, 'sanitize max 31');
 check(vcm_sanitize_name('abc_' . str_repeat('d', 26) . '_x') === 'abc_' . str_repeat('d', 26), 'sanitize no trailing _ after cut');
 
 // name_render
-check(vcm_name_render('GW_{T}VPN{LOC}_{SHORT}', array('T' => 'W', 'LOC' => 'FRA', 'SHORT' => 'PRIV')) === 'GW_WVPNFRA_PRIV', 'render gateway');
+check(vcm_name_render('GWV4_{T}VPN{LOC}_{SHORT}', array('T' => 'W', 'LOC' => 'FRA', 'SHORT' => 'PRIV')) === 'GWV4_WVPNFRA_PRIV', 'render gateway');
 check(vcm_name_render('I_{T}VPN{LOC}_{SHORT}', array('T' => 'O', 'LOC' => 'DE', 'SHORT' => 'PRIV')) === 'I_OVPNDE_PRIV', 'render interface');
-check(vcm_name_render('GW_{T}VPN{LOC}_{SHORT}', array('T' => 'W', 'LOC' => 'FRA')) === 'GW_WVPNFRA', 'render without short');
+check(vcm_name_render('GWV4_{T}VPN{LOC}_{SHORT}', array('T' => 'W', 'LOC' => 'FRA')) === 'GWV4_WVPNFRA', 'render without short');
 
 // name_unique
-check(vcm_name_unique('GW_WVPNFRA_PRIV', array('gw_wvpnfra_priv')) === 'GW_WVPNFRA_PRIV2', 'unique 2');
-check(vcm_name_unique('GW_WVPNFRA_PRIV', array('GW_WVPNFRA_PRIV', 'GW_WVPNFRA_PRIV2')) === 'GW_WVPNFRA_PRIV3', 'unique 3');
-check(vcm_name_unique('GW_WVPNFRA_PRIV', array('GW_X')) === 'GW_WVPNFRA_PRIV', 'unique free');
+check(vcm_name_unique('GWV4_WVPNFRA_PRIV', array('gwv4_wvpnfra_priv')) === 'GWV4_WVPNFRA_PRIV2', 'unique 2');
+check(vcm_name_unique('GWV4_WVPNFRA_PRIV', array('GWV4_WVPNFRA_PRIV', 'GWV4_WVPNFRA_PRIV2')) === 'GWV4_WVPNFRA_PRIV3', 'unique 3');
+check(vcm_name_unique('GWV4_WVPNFRA_PRIV', array('GW_X')) === 'GWV4_WVPNFRA_PRIV', 'unique free');
 $long = str_repeat('A', 31);
 $u = vcm_name_unique($long, array($long));
 check(strlen($u) === 31 && substr($u, -1) === '2', 'unique respects max');

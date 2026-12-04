@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1 – 2026-12-04
+
+- Default gateway name template is now `GWV4_{T}VPN{LOC}_{SHORT}` (e.g.
+  `GWV4_WVPNFRA_PRIV`): the address family is part of the name, so an IPv6
+  gateway of the same tunnel can be added later without renaming. Existing
+  installations keep their saved template (change it under Settings).
+- Re-importing an existing tunnel shows its current gateway and interface
+  names in the preview; they were always kept, the preview showed the
+  template name.
+
 ## 0.4.0 – 2026-12-04
 
 Phase 4: overview, actions, protection checks, NAT coverage, NAT cleanup.

@@ -60,8 +60,8 @@ sauberem Entfernen. English: [README.md](README.md). Konzept:
 - **Eingebaute Anbieterwerte** für 17 bekannte Anbieter (Kürzel,
   Endpoint-Domains, Schlüssel-Laufzeit, Hinweise). Jeder Wert nennt, ob er aus
   offizieller Doku oder aus Community-Berichten stammt.
-- **Einstellungen:** Namensvorlagen für Gateways (`GW_{T}VPN{LOC}_{SHORT}`,
-  z. B. `GW_WVPNFRA_PRIV`) und Interfaces (`I_{T}VPN{LOC}_{SHORT}`, z. B.
+- **Einstellungen:** Namensvorlagen für Gateways (`GWV4_{T}VPN{LOC}_{SHORT}`,
+  z. B. `GWV4_WVPNFRA_PRIV`) und Interfaces (`I_{T}VPN{LOC}_{SHORT}`, z. B.
   `I_WVPNFRA_PRIV`), Methode für die Tunnel-Beschreibung, eigene
   Standort-Kürzel zusätzlich zur eingebauten IATA-Tabelle (z. B.
   `FRA=Frankfurt`), URL und Intervall für Listen-Updates.

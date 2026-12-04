@@ -59,7 +59,7 @@ function render_page($page, $post = array(), $get = array(), $config = null, $en
 /*
  * Test setup: provider p1, entry e1 (OpenVPN credentials, validity 300 days),
  * WAN gateway and two created tunnels: t1 = WireGuard de-fra (tun_wg0, opt3,
- * GW_WVPNFRA_PRIV), t2 = OpenVPN us_nyc (vpnid 1, opt4, GW_OVPNNYC_PRIV),
+ * GWV4_WVPNFRA_PRIV), t2 = OpenVPN us_nyc (vpnid 1, opt4, GWV4_OVPNNYC_PRIV),
  * both with NAT rules for lan and opt1. Returns the execute result.
  */
 function vcm_test_two_tunnels($files = array('de-fra.conf', 'us_nyc.ovpn'), $monitor = '') {

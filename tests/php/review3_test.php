@@ -48,9 +48,9 @@ function mk($name, $content = null) {
 // I1: names taken after the preview was saved
 $b = mk('de-fra.conf');
 $gws = config_get_path('gateways/gateway_item');
-config_set_path('gateways/gateway_item', array_merge($gws, array(array('name' => 'GW_WVPNFRA_PRIV', 'interface' => 'opt2', 'gateway' => '10.9.9.9'))));
+config_set_path('gateways/gateway_item', array_merge($gws, array(array('name' => 'GWV4_WVPNFRA_PRIV', 'interface' => 'opt2', 'gateway' => '10.9.9.9'))));
 $pl = vcm_batch_plan($b);
-check(count(preg_grep('/GW_WVPNFRA_PRIV/', $pl['errors'])) === 1, 'I1 gateway name taken meanwhile is an error');
+check(count(preg_grep('/GWV4_WVPNFRA_PRIV/', $pl['errors'])) === 1, 'I1 gateway name taken meanwhile is an error');
 config_set_path('gateways/gateway_item', $gws);
 config_set_path('interfaces/opt2/descr', 'I_WVPNFRA_PRIV');
 $pl = vcm_batch_plan($b);
@@ -68,13 +68,13 @@ check($res['ok'] && strpos($log, 'interface_configure(["opt3",false])') !== fals
 // M4: update keeps user's gateway tuning
 $gws = config_get_path('gateways/gateway_item');
 foreach ($gws as $i => $g) {
-	if ($g['name'] === 'GW_WVPNFRA_PRIV') {
+	if ($g['name'] === 'GWV4_WVPNFRA_PRIV') {
 		$gws[$i]['latencyhigh'] = '900';
 	}
 }
 config_set_path('gateways/gateway_item', $gws);
 $pl = vcm_batch_plan(mk('de-fra.conf'));
-$g = array_column($pl['paths']['gateways/gateway_item'], null, 'name')['GW_WVPNFRA_PRIV'];
+$g = array_column($pl['paths']['gateways/gateway_item'], null, 'name')['GWV4_WVPNFRA_PRIV'];
 check(($g['latencyhigh'] ?? '') === '900', 'M4 update keeps gateway tuning');
 
 // I2: update refuses objects that no longer belong to the tunnel
@@ -85,7 +85,7 @@ check($pl['errors'] !== array() && !isset($pl['paths']['interfaces/opt3']), 'I2 
 config_set_path('interfaces/opt3', $if);
 $gws = config_get_path('gateways/gateway_item');
 foreach ($gws as $i => $g) {
-	if ($g['name'] === 'GW_WVPNFRA_PRIV') {
+	if ($g['name'] === 'GWV4_WVPNFRA_PRIV') {
 		$gws[$i]['descr'] = 'taken over by user';
 	}
 }

@@ -41,7 +41,7 @@ check(vcm_batch_load($id)['rows'][0]['monitor'] === '9.9.9.9', 'monitor stored')
 
 // confirm_lists_changes_without_secrets
 $o = render_page('vpn_vcm_import.php', array(), array('batch' => $id, 'confirm' => '1'), $cfg);
-check(!preg_match($bad, $o) && strpos($o, 'GW_WVPNFRA_PRIV') !== false && strpos($o, 'I_OVPNNYC_PRIV') !== false && strpos($o, 'name="execute"') !== false, 'confirmation lists objects');
+check(!preg_match($bad, $o) && strpos($o, 'GWV4_WVPNFRA_PRIV') !== false && strpos($o, 'I_OVPNNYC_PRIV') !== false && strpos($o, 'name="execute"') !== false, 'confirmation lists objects');
 check(strpos($o, 'monitor 9.9.9.9') !== false && strpos($o, 'GW_WANDVB') !== false, 'confirmation shows monitor and default gateway');
 preg_match('/^PrivateKey = (.*)$/m', file_get_contents("$F/de-fra.conf"), $k);
 check(strpos($o, trim($k[1])) === false && strpos($o, 'pw-secret') === false && strpos($o, 'BEGIN') === false, 'no secrets on confirmation');

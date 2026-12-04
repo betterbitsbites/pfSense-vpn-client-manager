@@ -13,7 +13,7 @@ check(config_get_path('interfaces/opt3/enable') === null && config_get_path('int
 check(config_get_path('installedpackages/wireguard/peers/item/0/enabled') === 'no' && config_get_path('installedpackages/wireguard/peers/item/1/enabled') === 'yes', 'wireguard peers switched');
 check(config_get_path('installedpackages/wireguard/tunnels/item/0/enabled') === 'yes' && config_get_path('installedpackages/wireguard/tunnels/item/1/enabled') === 'yes', 'assigned tunnels stay enabled (WireGuard package forbids disabling them)');
 // switch back blocked while t2 is in a policy rule
-config_set_path('filter/rule', array(array('interface' => 'lan', 'gateway' => 'GW_WVPNZRH_PRIV', 'descr' => 'via ZRH')));
+config_set_path('filter/rule', array(array('interface' => 'lan', 'gateway' => vcm_tunnel('t2')['gw_name'], 'descr' => 'via ZRH')));
 $p = vcm_action_plan('enable', array('t1'), array('switch' => true));
 check(isset($p['blocked']['t1']) && strpos(implode(' ', $p['blocked']['t1']), 'via ZRH') !== false, 'switch blocked by policy rule of the other tunnel');
 config_set_path('filter/rule', array());

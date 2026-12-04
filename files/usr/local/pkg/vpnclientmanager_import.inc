@@ -799,6 +799,14 @@ function vcm_batch_derive($b) {
 		if (empty($r['manual_names'])) {
 			$b['rows'][$i]['gw_name'] = $n['gw_name'];
 			$b['rows'][$i]['if_name'] = $n['if_name'];
+			/* an update keeps the names of the existing tunnel: show those */
+			if (($r['dup_action'] ?? '') === 'update' && ($r['dup_tunnel'] ?? '') !== '') {
+				$own = vcm_tunnel_names($r['dup_tunnel']);
+				if ($own['gw'] !== '') {
+					$b['rows'][$i]['gw_name'] = $own['gw'];
+					$b['rows'][$i]['if_name'] = ($own['if'] !== '') ? $own['if'] : $n['if_name'];
+				}
+			}
 		}
 	}
 	$b['rows'] = vcm_rows_make_unique($b['rows'], vcm_taken_names());

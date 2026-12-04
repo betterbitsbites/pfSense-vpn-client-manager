@@ -43,7 +43,7 @@ $tun = $p['paths']['installedpackages/wireguard/tunnels/item'];
 check(count($tun) === 1 && $tun[0]['name'] === 'tun_wg0' && strpos($tun[0]['descr'], '[VCM:t1] ') === 0 && $tun[0]['enabled'] === 'yes', 'wg tunnel with marker');
 check($p['paths']['interfaces/opt3']['if'] === 'tun_wg0' && $p['paths']['interfaces/opt3']['descr'] === 'I_WVPNFRA_PRIV' && $p['paths']['interfaces/opt3']['ipaddr'] === '10.64.0.2', 'interface opt3');
 $gws = array_column($p['paths']['gateways/gateway_item'], null, 'name');
-check($gws['GW_WVPNFRA_PRIV']['gateway'] === '10.64.0.2' && isset($gws['GW_WANDVB']), 'gateway added, existing kept');
+check($gws['GWV4_WVPNFRA_PRIV']['gateway'] === '10.64.0.2' && isset($gws['GW_WANDVB']), 'gateway added, existing kept');
 $nat = $p['paths']['nat/outbound/rule'];
 check(count($nat) === 4 && $nat[0]['source']['network'] === 'lan' && $nat[0]['interface'] === 'opt3' && isset($nat[0]['staticnatport']), 'nat rules lan first, isakmp first');
 check($p['paths']['nat/outbound/mode'] === 'hybrid' && $p['paths']['gateways/defaultgw4'] === 'GW_WANDVB', 'mode hybrid, default gw');
@@ -75,7 +75,7 @@ check(isset($p['paths']['interfaces/opt3']['enable']) && !isset($p['paths']['int
 $dis = array_filter($p['changes'], function ($c) { return $c['action'] === 'disable'; });
 check(count($dis) === 1, 'one disable change with reason');
 $gws = array_column($p['paths']['gateways/gateway_item'], null, 'name');
-check(isset($gws['GW_WVPNAMS_PRIV']['disabled']) && !isset($gws['GW_WVPNFRA_PRIV']['disabled']), 'second gateway disabled');
+check(isset($gws['GWV4_WVPNAMS_PRIV']['disabled']) && !isset($gws['GWV4_WVPNFRA_PRIV']['disabled']), 'second gateway disabled');
 $n2 = array_filter($p['paths']['nat/outbound/rule'], function ($r) { return $r['interface'] === 'opt4'; });
 check(count($n2) === 4 && count(array_filter($n2, function ($r) { return isset($r['disabled']); })) === 4, 'nat of disabled tunnel disabled');
 
@@ -129,7 +129,7 @@ check($b['options']['vlans'] === array('lan', 'opt1'), 'only updates: options vl
 $b['options']['vlans'] = array('lan');
 $p = vcm_batch_plan($b);
 check(count($p['paths']['installedpackages/wireguard/tunnels/item']) === 1 && $p['paths']['installedpackages/wireguard/peers/item'][0]['endpoint'] === 'de-fra2.example-vpn.test', 'update replaces peer, no new tunnel');
-check($p['tunnels'][0]['id'] === 't1' && $p['tunnels'][0]['gw_name'] === 'GW_WVPNFRA_PRIV' && $p['tunnels'][0]['if_key'] === 'opt3', 'update keeps names');
+check($p['tunnels'][0]['id'] === 't1' && $p['tunnels'][0]['gw_name'] === 'GWV4_WVPNFRA_PRIV' && $p['tunnels'][0]['if_key'] === 'opt3', 'update keeps names');
 $descr = array_column($p['paths']['nat/outbound/rule'], 'descr');
 check(count($descr) === 3 && in_array('user rule opt2', $descr, true) && count(preg_grep('/IOT$/', $descr)) === 0, 'update removes only own rules of dropped vlan');
 check(in_array('nat_rule', kinds($p, 'remove'), true) && in_array('wg_peer', kinds($p, 'update'), true) && !in_array('nat_mode', kinds($p), true), 'update changes listed');

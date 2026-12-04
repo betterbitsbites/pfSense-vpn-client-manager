@@ -13,7 +13,7 @@ check(config_get_path(VCM_CFG . '/settings/name_prefix') === 'NET', 'install kee
 check(strpos($o, 'WRITE_CONFIG:') === false, 'no write when nothing changed');
 config_del_path(VCM_CFG . '/settings/gw_template');
 ob_start(); vcm_install(); $o = ob_get_clean();
-check(config_get_path(VCM_CFG . '/settings/gw_template') === 'GW_{T}VPN{LOC}_{SHORT}' && strpos($o, 'WRITE_CONFIG:') !== false, 'install adds missing keys');
+check(config_get_path(VCM_CFG . '/settings/gw_template') === 'GWV4_{T}VPN{LOC}_{SHORT}' && strpos($o, 'WRITE_CONFIG:') !== false, 'install adds missing keys');
 
 // deinstall_keeps_config
 vcm_list_set('providers', array(array('id' => 'p1', 'name' => 'X', 'short' => 'XX')));

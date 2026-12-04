@@ -55,7 +55,7 @@ $form = new Form();
 
 $section = new Form_Section(vcm_t('Names'));
 $section->addInput(new Form_Input('gw_template', vcm_t('Gateway name'), 'text', $s['gw_template']))
-	->setHelp(vcm_t('Template for gateway names. {T} = W (WireGuard) or O (OpenVPN), {LOC} = location code (e.g. FRA, or the country code if the city is unknown), {SHORT} = short name of the provider. Example: GW_WVPNFRA_PRIV.'));
+	->setHelp(vcm_t('Template for gateway names. {T} = W (WireGuard) or O (OpenVPN), {LOC} = location code (e.g. FRA, or the country code if the city is unknown), {SHORT} = short name of the provider. Example: GWV4_WVPNFRA_PRIV.'));
 $section->addInput(new Form_Input('if_template', vcm_t('Interface name'), 'text', $s['if_template']))
 	->setHelp(vcm_t('Template for interface names, same placeholders. Example: I_WVPNFRA_PRIV. Names that are already taken get a number appended.'));
 $section->addInput(new Form_Select('naming_method', vcm_t('Tunnel description'), $s['naming_method'], vcm_naming_methods()))
