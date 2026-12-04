@@ -296,6 +296,19 @@ if ($notes) {
 </div>
 <?php endif; ?>
 
+<?php $short = vcm_batch_pool_short($batch); if ($short > 0): ?>
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Monitoring pool')?></h2></div>
+	<div class="panel-body">
+		<input type="hidden" name="no_monitor_shown" value="1">
+		<p><span class="label label-warning"><?=vcm_t('not monitored')?></span> <?=$h(vcm_t('The monitoring pool has no free monitor IP for %d servers.', $short))?></p>
+		<label class="radio-inline"><input type="radio" name="no_monitor" value="stop"<?=empty($opt['no_monitor_ok']) ? ' checked' : ''?>> <?=vcm_t('Stop the import (add IPs to the pool first)')?></label>
+		<label class="radio-inline"><input type="radio" name="no_monitor" value="create"<?=!empty($opt['no_monitor_ok']) ? ' checked' : ''?>> <?=vcm_t('Create the remaining gateways without monitoring')?></label>
+		<p class="help-block"><?=vcm_t('A monitor IP can be assigned later in the overview.')?></p>
+	</div>
+</div>
+<?php endif; ?>
+
 <?php $dgw = vcm_default_gw_proposal(); if ($dgw !== null): ?>
 <div class="panel panel-default">
 	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Default gateway')?></h2></div>

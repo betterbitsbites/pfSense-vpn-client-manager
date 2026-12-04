@@ -905,8 +905,34 @@ function vcm_batch_create($entry_id, $uploads) {
 	$kv = vcm_key_validity_default($entry ?? array(), $prov ? vcm_provider_value_find($prov['name']) : null);
 	$b['options'] = array('vlan_mode' => $vd['mode'], 'vlans' => $vd['vlans'], 'vlans_dropped' => $vd['dropped'],
 		'key_validity_days' => $kv['value'], 'key_hint' => $kv['hint'], 'key_warning' => $kv['warning'],
-		'shared_wg' => vcm_shared_wg_key($wg_parsed), 'set_default_gw' => true);
+		'shared_wg' => vcm_shared_wg_key($wg_parsed), 'set_default_gw' => true, 'no_monitor_ok' => false);
+	/* new servers get free monitor IPs from the pool (concept, step 9); updates keep theirs */
+	$taken = array_values(array_filter(array_column($b['rows'], 'monitor')));
+	foreach ($b['rows'] as $k => $r) {
+		if ($r['monitor'] === '' && $r['dup_tunnel'] === '') {
+			$free = vcm_pool_free($taken);
+			if ($free) {
+				$b['rows'][$k]['monitor'] = $free[0];
+				$taken[] = $free[0];
+			}
+		}
+	}
 	return vcm_batch_derive($b);
+}
+
+/* Included new servers without a monitor IP while the pool is in use (pool too small) */
+function vcm_batch_pool_short($b) {
+	if (!vcm_pool()) {
+		return 0;
+	}
+	$n = 0;
+	foreach ($b['rows'] as $r) {
+		if (!empty($r['include']) && ($r['dup_action'] ?? '') !== 'skip' && (($r['dup_tunnel'] ?? '') === '' || ($r['dup_action'] ?? '') === 'new') &&
+		    trim((string)($r['monitor'] ?? '')) === '') {
+			$n++;
+		}
+	}
+	return $n;
 }
 
 function vcm_batch_path($id) {
@@ -1038,6 +1064,9 @@ function vcm_batch_apply_post($b, $post) {
 	$b['options']['vlans'] = $vl($post['vlans'] ?? array());
 	$kv = $post['key_validity_days'] ?? '';
 	$b['options']['key_validity_days'] = is_string($kv) ? trim($kv) : '';
+	if (isset($post['no_monitor_shown'])) {
+		$b['options']['no_monitor_ok'] = (($post['no_monitor'] ?? '') === 'create');
+	}
 	if (isset($post['default_gw_shown'])) {
 		$b['options']['set_default_gw'] = !empty($post['set_default_gw']);
 	}
@@ -1093,6 +1122,9 @@ function vcm_batch_errors($b) {
 	}
 	if (($nm = vcm_nat_mode_error()) !== '') {
 		$e[] = $nm;
+	}
+	if (($short = vcm_batch_pool_short($b)) > 0 && empty($b['options']['no_monitor_ok'])) {
+		$e[] = vcm_t('The monitoring pool has no free monitor IP for %d servers. Add IPs to the pool, or choose to create them without monitoring.', $short);
 	}
 	foreach ($b['rows'] as $r) {
 		if (empty($r['include']) || ($r['dup_action'] ?? '') === 'skip') {
