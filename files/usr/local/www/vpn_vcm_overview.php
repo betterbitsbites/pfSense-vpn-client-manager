@@ -2,7 +2,9 @@
 /*
  * vpn_vcm_overview.php
  *
- * VPN Client Manager: overview of all managed tunnels, grouped by entry.
+ * VPN Client Manager: overview of all managed tunnels, grouped by entry,
+ * type and location, with status and actions (restart, activate,
+ * deactivate, delete), single or for the selected tunnels.
  * Licensed under the Apache License, Version 2.0
  */
 ##|+PRIV
@@ -18,34 +20,269 @@ require_once('/usr/local/pkg/vpnclientmanager.inc');
 $pgtitle = array(gettext('VPN'), vcm_t('VPN Client Manager'), vcm_t('Overview'));
 $pglinks = array('', '@self', '@self');
 
-$tunnels = vcm_tunnels();
-$count = array();
-foreach ($tunnels as $t) {
-	$count[$t['entry'] ?? ''] = ($count[$t['entry'] ?? ''] ?? 0) + 1;
+$h = function ($s) {
+	return htmlspecialchars((string)$s);
+};
+$actions_ok = array('enable', 'disable', 'delete');
+$valid_ids = function ($list) {
+	$out = array();
+	foreach ((array)$list as $id) {
+		if (is_string($id) && preg_match('/^t\d+$/', $id) && vcm_tunnel($id) !== null && !in_array($id, $out, true)) {
+			$out[] = $id;
+		}
+	}
+	return $out;
+};
+
+$messages = array();
+$confirm = (is_string($_GET['confirm'] ?? null) && in_array($_GET['confirm'], $actions_ok, true)) ? $_GET['confirm'] : '';
+$confirm_ids = $valid_ids(explode(',', is_string($_GET['ids'] ?? null) ? $_GET['ids'] : ''));
+$switch = !empty($_GET['switch']);
+$result = null;
+
+if (isset($_POST['act']) || isset($_POST['bulk'])) {
+	if (isset($_POST['act']) && is_string($_POST['act']) && strpos($_POST['act'], ':') !== false) {
+		list($act, $one) = explode(':', $_POST['act'], 2);
+		$ids = $valid_ids(array($one));
+	} else {
+		$act = is_string($_POST['bulk']) ? $_POST['bulk'] : '';
+		$ids = $valid_ids($_POST['ids'] ?? array());
+	}
+	if (!$ids) {
+		$messages[] = array('warning', vcm_t('No tunnel selected.'));
+	} elseif ($act === 'restart') {
+		$r = vcm_restart($ids);
+		if ($r['restarted']) {
+			$messages[] = array('success', vcm_t('Restarted: %s', implode(', ', array_map(function ($id) {
+				return vcm_tunnel($id)['gw_name'];
+			}, $r['restarted']))));
+		}
+		foreach ($r['errors'] as $e) {
+			$messages[] = array('warning', $e);
+		}
+	} elseif (in_array($act, $actions_ok, true)) {
+		pfSenseHeader('vpn_vcm_overview.php?confirm=' . $act . '&ids=' . implode(',', $ids));
+		exit;
+	}
+} elseif ($confirm !== '' && isset($_POST['execute'])) {
+	$plan = vcm_action_plan($confirm, $confirm_ids, array('switch' => $switch));
+	if (!$plan['errors']) {
+		$names = array_map(function ($id) {
+			return vcm_tunnel($id)['gw_name'];
+		}, $plan['done']);
+		$list = implode(', ', $names);
+		$labels = array('enable' => vcm_t('Activated: %s', $list), 'disable' => vcm_t('Deactivated: %s', $list), 'delete' => vcm_t('Deleted: %s', $list));
+		$result = vcm_paths_execute($plan, 'VPN Client Manager: ' . $labels[$confirm]);
+		$messages[] = array('success', $labels[$confirm]);
+		foreach ($plan['blocked'] as $id => $why) {
+			$messages[] = array('warning', vcm_t('%1$s was left out: %2$s', vcm_tunnel($id)['gw_name'] ?? $id, implode('; ', $why)));
+		}
+		if ($result['reload_errors']) {
+			$messages[] = array('warning', vcm_t('The configuration was saved, but these parts could not be reloaded. Check them or reboot:') . ' ' . implode('; ', $result['reload_errors']));
+		}
+		$confirm = '';
+	}
 }
 
 include('head.inc');
 vcm_tabs('overview');
+foreach ($messages as $m) {
+	print_info_box($h($m[1]), $m[0], false);
+}
 
+/* ---------- confirmation ---------- */
+
+if ($confirm !== '' && $confirm_ids) {
+	$plan = vcm_action_plan($confirm, $confirm_ids, array('switch' => $switch));
+	$titles = array('enable' => vcm_t('Confirm: activate tunnels'), 'disable' => vcm_t('Confirm: deactivate tunnels'), 'delete' => vcm_t('Confirm: delete tunnels'));
+	$url = 'vpn_vcm_overview.php?confirm=' . $confirm . '&ids=' . implode(',', $confirm_ids) . ($switch ? '&switch=1' : '');
+	if ($plan['blocked']) {
+		$li = '';
+		foreach ($plan['blocked'] as $id => $why) {
+			$t = vcm_tunnel($id);
+			$li .= '<li><strong>' . $h($t['gw_name'] ?? $id) . '</strong><ul><li>' . implode('</li><li>', array_map($h, $why)) . '</li></ul>';
+			if (isset($plan['switch'][$id]) && !$switch) {
+				$li .= '<a class="btn btn-xs btn-warning" href="' . $h('vpn_vcm_overview.php?confirm=' . $confirm . '&ids=' . implode(',', $confirm_ids) . '&switch=1') . '">' . vcm_t('Switch') . '</a>';
+			}
+			$li .= '</li>';
+		}
+		print_info_box(vcm_t('These tunnels are left out because they are still in use or cannot be changed:') . '<ul>' . $li . '</ul>', 'warning', false);
+	}
+	if (!$plan['errors']) {
+?>
+<form method="post" action="<?=$h($url)?>">
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=$h($titles[$confirm])?></h2></div>
+	<div class="panel-body table-responsive">
+		<?=vcm_changes_table($plan['changes'])?>
+		<p class="help-block"><?=vcm_t('Everything is saved in one step and then reloaded. Make a backup first (Diagnostics > Backup & Restore) if you are unsure.')?></p>
+	</div>
+</div>
+<nav class="action-buttons">
+	<button type="submit" name="execute" value="1" class="btn <?=($confirm === 'delete') ? 'btn-danger' : 'btn-success'?>"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Execute')?></button>
+	<a href="vpn_vcm_overview.php" class="btn btn-default"><i class="fa-solid fa-arrow-left icon-embed-btn"></i><?=vcm_t('Back to the overview')?></a>
+</nav>
+</form>
+<?php
+	} else {
+		print_info_box($h(implode(' ', $plan['errors'])), 'info', false);
+		print('<a href="vpn_vcm_overview.php" class="btn btn-default">' . vcm_t('Back to the overview') . '</a>');
+	}
+	include('foot.inc');
+	exit;
+}
+
+/* ---------- list ---------- */
+
+$tunnels = vcm_tunnels();
 if (!$tunnels) {
 	print_info_box(vcm_t('No managed tunnels yet. Import VPN files to get started.'), 'info', false);
 }
+$ctx = $tunnels ? vcm_status_context() : array();
+$lan = vcm_lan_interfaces();
+
+/* entry → type → tunnels sorted by country, city, gateway name */
+$groups = array();
+foreach ($tunnels as $t) {
+	$groups[$t['entry'] ?? ''][$t['type'] ?? ''][] = $t;
+}
+$entries = vcm_entries();
+uasort($entries, function ($a, $b) {
+	return strcasecmp(vcm_entry_name($a), vcm_entry_name($b));
+});
+$types = array('ovpn' => 'OpenVPN', 'wg' => 'WireGuard');
+
+$badge = function ($cls, $text) use ($h) {
+	return '<span class="text-' . $cls . '">' . $h($text) . '</span>';
+};
 ?>
+<?php if ($tunnels): ?>
+<form method="post" action="vpn_vcm_overview.php">
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Managed tunnels')?></h2></div>
+	<div class="panel-body table-responsive">
+		<table class="table table-hover table-condensed">
+			<thead><tr>
+				<th><input type="checkbox" id="vcm-select-all" title="<?=vcm_t('Select all / none')?>"></th>
+				<th><?=vcm_t('Gateway')?></th><th><?=vcm_t('Location')?></th><th><?=vcm_t('Tunnel')?></th>
+				<th><?=vcm_t('Gateway status')?></th><th><?=vcm_t('Monitoring')?></th><th><?=vcm_t('VLANs')?></th>
+				<th><?=vcm_t('Key')?></th><th><?=vcm_t('Actions')?></th>
+			</tr></thead>
+			<tbody>
+<?php foreach ($entries as $e):
+	$eid = $e['id'];
+	if (empty($groups[$eid])) {
+		continue;
+	} ?>
+				<tr class="info"><th colspan="9"><?=$h(vcm_entry_name($e))?></th></tr>
+<?php	foreach ($types as $ty => $tyname):
+		if (empty($groups[$eid][$ty])) {
+			continue;
+		}
+		$list = $groups[$eid][$ty];
+		usort($list, function ($a, $b) {
+			return strcmp(($a['country'] ?? '') . '|' . ($a['city'] ?? '') . '|' . $a['gw_name'], ($b['country'] ?? '') . '|' . ($b['city'] ?? '') . '|' . $b['gw_name']);
+		}); ?>
+				<tr><td></td><th colspan="8"><small><?=$h($tyname)?></small></th></tr>
+<?php		foreach ($list as $t):
+			$s = vcm_tunnel_status($t, $ctx);
+			$tun = array('up' => $badge('success', vcm_t('up')), 'connecting' => $badge('warning', vcm_t('connecting')),
+				'down' => $badge('danger', vcm_t('down')), 'disabled' => $badge('muted', vcm_t('deactivated')), 'unknown' => $badge('muted', vcm_t('unknown')))[$s['tunnel']];
+			if ($s['handshake'] !== null) {
+				$tun .= '<br><small>' . $h(vcm_t('handshake %s', vcm_ago($s['handshake']))) . '</small>';
+			}
+			if (!$s['present']) {
+				$tun .= '<br>' . $badge('danger', vcm_t('missing: %s', implode(', ', array_map(function ($m) {
+					return array('interface' => vcm_t('interface'), 'tunnel' => vcm_t('tunnel'), 'client' => vcm_t('client'), 'gateway' => vcm_t('gateway'))[$m] ?? $m;
+				}, $s['missing']))));
+			}
+			$gwst = array('online' => $badge('success', vcm_t('online')), 'down' => $badge('danger', vcm_t('down')),
+				'loss' => $badge('warning', vcm_t('packet loss')), 'delay' => $badge('warning', vcm_t('high latency')),
+				'unmonitored' => $badge('muted', vcm_t('online (not monitored)')), 'unknown' => $badge('muted', vcm_t('unknown')))[$s['gw_status']];
+			if ($s['delay'] !== '') {
+				$gwst .= '<br><small>' . $h($s['delay'] . ' / ' . $s['loss']) . '</small>';
+			}
+			$mon = ($s['monitor'] !== '') ? $h($s['monitor']) : $badge('warning', vcm_t('not monitored'));
+			$vl = implode(', ', array_map(function ($k) use ($lan) {
+				return $lan[$k]['descr'] ?? vcm_if_label($k);
+			}, $s['vlans']));
+			$key = '';
+			if ($s['key_age_days'] !== null) {
+				$key = $h(vcm_t('%d days old', $s['key_age_days']));
+				if ($s['key_expires_in'] !== null && $s['key_expires_in'] < 0) {
+					$key .= '<br>' . $badge('danger', vcm_t('expired'));
+				} elseif ($s['key_expires_in'] !== null && $s['key_expires_in'] <= 14) {
+					$key .= '<br>' . $badge('warning', vcm_t('expires in %d days', $s['key_expires_in']));
+				}
+			}
+			$id = $h($t['id']); ?>
+				<tr<?=$s['enabled'] ? '' : ' class="text-muted"'?>>
+					<td><input type="checkbox" class="vcm-sel" name="ids[]" value="<?=$id?>"></td>
+					<td><strong><?=$h($t['gw_name'])?></strong><br><small><?=$h($t['descr'] ?? '')?></small></td>
+					<td><?=$h(trim(($t['city'] ?? '') . (($t['country'] ?? '') !== '' ? ' (' . $t['country'] . ')' : '')))?></td>
+					<td><?=$tun?></td>
+					<td><?=$gwst?></td>
+					<td><?=$mon?></td>
+					<td><?=$h($vl)?></td>
+					<td><?=$key?></td>
+					<td style="white-space: nowrap">
+						<button type="submit" class="btn btn-xs btn-default" name="act" value="restart:<?=$id?>" title="<?=vcm_t('Restart')?>"><i class="fa-solid fa-arrows-rotate"></i></button>
+<?php if ($s['enabled']): ?>
+						<button type="submit" class="btn btn-xs btn-warning" name="act" value="disable:<?=$id?>" title="<?=vcm_t('Deactivate')?>"><i class="fa-solid fa-ban"></i></button>
+<?php else: ?>
+						<button type="submit" class="btn btn-xs btn-success" name="act" value="enable:<?=$id?>" title="<?=vcm_t('Activate')?>"><i class="fa-solid fa-check"></i></button>
+<?php endif; ?>
+						<button type="submit" class="btn btn-xs btn-danger" name="act" value="delete:<?=$id?>" title="<?=vcm_t('Delete')?>"><i class="fa-solid fa-trash-can"></i></button>
+					</td>
+				</tr>
+<?php		endforeach;
+	endforeach;
+endforeach; ?>
+			</tbody>
+		</table>
+	</div>
+</div>
+<nav class="action-buttons">
+	<span class="help-inline"><?=vcm_t('Selected tunnels:')?></span>
+	<button type="submit" name="bulk" value="restart" class="btn btn-sm btn-default"><i class="fa-solid fa-arrows-rotate icon-embed-btn"></i><?=vcm_t('Restart')?></button>
+	<button type="submit" name="bulk" value="enable" class="btn btn-sm btn-success"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Activate')?></button>
+	<button type="submit" name="bulk" value="disable" class="btn btn-sm btn-warning"><i class="fa-solid fa-ban icon-embed-btn"></i><?=vcm_t('Deactivate')?></button>
+	<button type="submit" name="bulk" value="delete" class="btn btn-sm btn-danger"><i class="fa-solid fa-trash-can icon-embed-btn"></i><?=vcm_t('Delete')?></button>
+</nav>
+</form>
+<script>
+//<![CDATA[
+(function () {
+	var all = document.getElementById('vcm-select-all');
+	if (all) {
+		all.addEventListener('change', function () {
+			document.querySelectorAll('.vcm-sel').forEach(function (c) { c.checked = all.checked; });
+		});
+	}
+})();
+//]]>
+</script>
+<?php endif; ?>
+
 <div class="panel panel-default">
 	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Entries')?></h2></div>
 	<div class="panel-body table-responsive">
 		<table class="table table-striped table-hover table-condensed">
 			<thead><tr><th><?=vcm_t('Entry')?></th><th><?=vcm_t('Provider')?></th><th><?=vcm_t('Tunnels')?></th></tr></thead>
 			<tbody>
-<?php foreach (vcm_entries() as $e):
-	$p = vcm_provider($e['provider']); ?>
+<?php foreach ($entries as $e):
+	$p = vcm_provider($e['provider']);
+	$n = 0;
+	foreach ($groups[$e['id']] ?? array() as $l) {
+		$n += count($l);
+	} ?>
 				<tr>
-					<td><?=htmlspecialchars(vcm_entry_name($e))?></td>
-					<td><?=htmlspecialchars($p['name'] ?? '?')?></td>
-					<td><?=(int)($count[$e['id']] ?? 0)?></td>
+					<td><?=$h(vcm_entry_name($e))?></td>
+					<td><?=$h($p['name'] ?? '?')?></td>
+					<td><?=(int)$n?></td>
 				</tr>
 <?php endforeach; ?>
-<?php if (!vcm_entries()): ?>
+<?php if (!$entries): ?>
 				<tr><td colspan="3"><?=vcm_t('No entries yet.')?> <a href="vpn_vcm_providers.php"><?=vcm_t('Add a provider and an entry')?></a></td></tr>
 <?php endif; ?>
 			</tbody>

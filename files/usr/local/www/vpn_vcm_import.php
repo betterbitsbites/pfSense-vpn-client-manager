@@ -115,28 +115,12 @@ if ($batch !== null && isset($_GET['confirm'])) {
 		include('foot.inc');
 		exit;
 	}
-	$kinds = array('nat_mode' => vcm_t('Outbound NAT'), 'default_gw' => vcm_t('Routing'), 'wg_tunnel' => vcm_t('WireGuard tunnel'),
-		'wg_peer' => vcm_t('WireGuard peer'), 'ovpn_client' => vcm_t('OpenVPN client'), 'ca' => vcm_t('Certificate authority'),
-		'cert' => vcm_t('Certificate'), 'interface' => vcm_t('Interface'), 'gateway' => vcm_t('Gateway'),
-		'nat_rule' => vcm_t('Outbound NAT rule'), 'tunnel' => vcm_t('Tunnel'), 'entry' => vcm_t('Entry'));
-	$actions = array('new' => vcm_t('new'), 'update' => vcm_t('change'), 'remove' => vcm_t('remove'),
-		'disable' => vcm_t('created disabled'), 'set' => vcm_t('change'));
 ?>
 <form method="post" action="vpn_vcm_import.php?batch=<?=$h($batch['id'])?>&amp;confirm=1">
 <div class="panel panel-default">
 	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Confirm: these changes will be made')?></h2></div>
 	<div class="panel-body table-responsive">
-		<table class="table table-striped table-condensed">
-			<thead><tr><th><?=vcm_t('Object')?></th><th><?=vcm_t('Action')?></th><th><?=vcm_t('Name')?></th><th><?=vcm_t('Details')?></th></tr></thead>
-			<tbody>
-<?php foreach ($plan['changes'] as $c): ?>
-				<tr<?=in_array($c['action'], array('remove', 'disable', 'set'), true) ? ' class="warning"' : ''?>>
-					<td><?=$h($kinds[$c['kind']] ?? $c['kind'])?></td><td><?=$h($actions[$c['action']] ?? $c['action'])?></td>
-					<td><?=$h($c['label'])?></td><td><?=$h($c['detail'])?></td>
-				</tr>
-<?php endforeach; ?>
-			</tbody>
-		</table>
+		<?=vcm_changes_table($plan['changes'], true)?>
 		<p class="help-block"><?=vcm_t('Everything is saved in one step and then reloaded. Make a backup first (Diagnostics > Backup & Restore) if you are unsure.')?></p>
 	</div>
 </div>

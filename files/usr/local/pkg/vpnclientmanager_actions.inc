@@ -359,3 +359,40 @@ function vcm_restart($tids) {
 	}
 	return $res;
 }
+
+/* ---------- display helpers ---------- */
+
+/* HTML table of a plan's change list; $import = creation context ("disable" = created disabled) */
+function vcm_changes_table($changes, $import = false) {
+	$h = 'htmlspecialchars';
+	$kinds = array('nat_mode' => vcm_t('Outbound NAT'), 'default_gw' => vcm_t('Routing'), 'wg_tunnel' => vcm_t('WireGuard tunnel'),
+		'wg_peer' => vcm_t('WireGuard peer'), 'ovpn_client' => vcm_t('OpenVPN client'), 'ca' => vcm_t('Certificate authority'),
+		'cert' => vcm_t('Certificate'), 'interface' => vcm_t('Interface'), 'gateway' => vcm_t('Gateway'),
+		'nat_rule' => vcm_t('Outbound NAT rule'), 'tunnel' => vcm_t('Tunnel'), 'entry' => vcm_t('Entry'));
+	$actions = array('new' => vcm_t('new'), 'update' => vcm_t('change'), 'remove' => vcm_t('remove'),
+		'disable' => $import ? vcm_t('created disabled') : vcm_t('deactivate'), 'enable' => vcm_t('activate'),
+		'set' => vcm_t('change'), 'keep' => vcm_t('stays'), 'move' => vcm_t('move'));
+	$o = '<table class="table table-striped table-condensed"><thead><tr><th>' . vcm_t('Object') . '</th><th>' . vcm_t('Action') .
+		'</th><th>' . vcm_t('Name') . '</th><th>' . vcm_t('Details') . '</th></tr></thead><tbody>';
+	foreach ($changes as $c) {
+		$warn = in_array($c['action'], array('remove', 'disable', 'set', 'keep'), true);
+		$o .= '<tr' . ($warn ? ' class="warning"' : '') . '><td>' . $h($kinds[$c['kind']] ?? $c['kind']) . '</td><td>' .
+			$h($actions[$c['action']] ?? $c['action']) . '</td><td>' . $h((string)$c['label']) . '</td><td>' . $h((string)$c['detail']) . '</td></tr>';
+	}
+	return $o . '</tbody></table>';
+}
+
+/* "N s/min/h/days ago" */
+function vcm_ago($sec) {
+	$sec = (int)$sec;
+	if ($sec < 60) {
+		return vcm_t('%d s ago', $sec);
+	}
+	if ($sec < 5400) {
+		return vcm_t('%d min ago', (int)round($sec / 60));
+	}
+	if ($sec < 172800) {
+		return vcm_t('%d h ago', (int)round($sec / 3600));
+	}
+	return vcm_t('%d days ago', (int)round($sec / 86400));
+}
