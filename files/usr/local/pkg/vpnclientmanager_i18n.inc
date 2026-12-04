@@ -302,6 +302,7 @@ function vcm_dict_de() {
 		'Location codes, line %d: expected "CODE=City" with a code of 2-8 letters or digits.' => 'Standort-Kürzel, Zeile %d: erwartet „KÜRZEL=Stadt“ mit einem Kürzel aus 2–8 Buchstaben oder Ziffern.',
 		'Location not detected – import only after confirmation.' => 'Standort nicht erkannt – Import nur nach Bestätigung.',
 		'made by ShaperClassGen: first remove the limiters of this gateway there (Firewall > Shaper Class Generator)' => 'von ShaperClassGen angelegt: dort zuerst die Limiter dieses Gateways entfernen (Firewall > Shaper Class Generator)',
+		'made by ShaperClassGen: first take this interface out of its rules there (Firewall > Shaper Class Generator)' => 'von ShaperClassGen angelegt: dort zuerst dieses Interface aus seinen Regeln nehmen (Firewall > Shaper Class Generator)',
 		'Managed tunnels' => 'Verwaltete Tunnel',
 		'Manual changes of tunnels to update' => 'Manuelle Änderungen an zu aktualisierenden Tunneln',
 		'manual version kept: %s' => 'manuelle Version behalten: %s',

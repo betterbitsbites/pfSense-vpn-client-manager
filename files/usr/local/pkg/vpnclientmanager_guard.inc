@@ -105,9 +105,15 @@ function vcm_rule_uses_if($r, $ifk) {
 
 function vcm_interface_usage($ifk, $tid) {
 	$out = array();
+	/* an interface that is gone already (removed by hand) is not removed by
+	   the package, so rules that still name it do not block */
+	if (!is_array(config_get_path("interfaces/{$ifk}"))) {
+		return $out;
+	}
 	foreach ((array)config_get_path('filter/rule', array()) as $i => $r) {
 		if (vcm_rule_uses_if($r, $ifk)) {
-			$out[] = vcm_rule_label($r, $i);
+			$out[] = vcm_rule_label($r, $i) . (vcm_rule_is_scg($r) ?
+				' – ' . vcm_t('made by ShaperClassGen: first take this interface out of its rules there (Firewall > Shaper Class Generator)') : '');
 		}
 	}
 	foreach ((array)config_get_path('nat/rule', array()) as $i => $r) {

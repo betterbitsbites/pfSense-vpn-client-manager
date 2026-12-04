@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.9 – 2026-12-04
+
+- Fix: a tunnel whose interface was already removed by hand could not be
+  deleted when rules still named that interface (e.g. the floating rules of
+  ShaperClassGen). An interface that is gone is not checked any more.
+- Interface check: rules of ShaperClassGen are named as such, with where to
+  take the interface out of them first.
+
 ## 0.7.8 – 2026-12-04
 
 - Fix: deleting or deactivating an OpenVPN tunnel hung in
