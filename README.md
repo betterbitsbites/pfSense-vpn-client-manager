@@ -98,9 +98,9 @@ German: [README.de.md](README.de.md). Concept: [docs/KONZEPT.md](docs/KONZEPT.md
 - **Built-in provider values** for 17 well-known providers (short name,
   endpoint domains, key validity, notes). Each value states whether it comes
   from official documentation or community reports.
-- **Settings:** name templates for gateways (`GWV4_{T}VPN{LOC}_{SHORT}`, e.g.
-  `GWV4_WVPNFRA_PRIV`) and interfaces (`I_{T}VPN{LOC}_{SHORT}`, e.g.
-  `I_WVPNFRA_PRIV`), tunnel description method, own location codes on top of
+- **Settings:** name templates for gateways (`GWV4_{T}VPN_{LOC}_{SHORT}`, e.g.
+  `GWV4_WVPN_FRA_PRIV`) and interfaces (`I_{T}VPN_{LOC}_{SHORT}`, e.g.
+  `I_WVPN_FRA_PRIV`), tunnel description method, own location codes on top of
   the built-in IATA table (e.g. `FRA=Frankfurt`), URL and interval for list
   updates.
 - English and German GUI (follows the pfSense language setting).

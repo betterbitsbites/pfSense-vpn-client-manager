@@ -20,7 +20,7 @@ $p = vcm_action_plan('enable', array('t1'));
 check(isset($p['blocked']['t1']) && $p['done'] === array(), 'I2 activate blocked: WireGuard tunnel missing');
 $GLOBALS['config'] = $save;
 config_set_path('gateways/gateway_item', array_values(array_filter(config_get_path('gateways/gateway_item'), function ($g) {
-	return $g['name'] !== 'GWV4_OVPNNYC_PRIV';
+	return $g['name'] !== 'GWV4_OVPN_NYC_PRIV';
 })));
 check(isset(vcm_action_plan('enable', array('t2'))['blocked']['t2']), 'I2 activate blocked: gateway missing');
 $GLOBALS['config'] = $save;

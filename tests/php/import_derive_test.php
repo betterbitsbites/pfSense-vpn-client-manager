@@ -16,7 +16,7 @@ $row = array('n' => 1, 'country' => 'DE', 'city_code' => 'FRA');
 
 // row_names_default
 $n = vcm_row_names($row, $wgfile, $entry, $prov, $set);
-check($n['gw_name'] === 'GWV4_WVPNFRA_PRIV' && $n['if_name'] === 'I_WVPNFRA_PRIV', 'wg names by schema');
+check($n['gw_name'] === 'GWV4_WVPN_FRA_PRIV' && $n['if_name'] === 'I_WVPN_FRA_PRIV', 'wg names by schema');
 check($n['descr'] === 'de_fra', 'descr from file name');
 $n = vcm_row_names(array('n' => 1, 'country' => 'DE', 'city_code' => ''), $ovfile, $entry, $prov, $set);
 check($n['gw_name'] === 'GWV4_OVPNDE_PRIV', 'ovpn with country only');
@@ -31,30 +31,30 @@ check($n['descr'] === 'us_nyc_1_example_vpn_test', 'descr from first remote');
 
 // names_unique_*
 $r = array('include' => true, 'dup_action' => 'update', 'dup_tunnel' => '', 'manual_names' => false, 'errors' => array(),
-	'gw_name' => 'GWV4_WVPNFRA_PRIV', 'if_name' => 'I_WVPNFRA_PRIV');
+	'gw_name' => 'GWV4_WVPN_FRA_PRIV', 'if_name' => 'I_WVPN_FRA_PRIV');
 $u = vcm_rows_make_unique(array($r), array('gw' => array('gwv4_wvpnfra_priv'), 'if' => array()));
-check($u[0]['gw_name'] === 'GWV4_WVPNFRA_PRIV2' && $u[0]['if_name'] === 'I_WVPNFRA_PRIV', 'unique against config');
+check($u[0]['gw_name'] === 'GWV4_WVPN_FRA_PRIV2' && $u[0]['if_name'] === 'I_WVPN_FRA_PRIV', 'unique against config');
 $u = vcm_rows_make_unique(array($r, $r), array('gw' => array(), 'if' => array()));
-check($u[0]['gw_name'] === 'GWV4_WVPNFRA_PRIV' && $u[1]['gw_name'] === 'GWV4_WVPNFRA_PRIV2' && $u[1]['if_name'] === 'I_WVPNFRA_PRIV2', 'unique in batch');
+check($u[0]['gw_name'] === 'GWV4_WVPN_FRA_PRIV' && $u[1]['gw_name'] === 'GWV4_WVPN_FRA_PRIV2' && $u[1]['if_name'] === 'I_WVPN_FRA_PRIV2', 'unique in batch');
 $skip = array_merge($r, array('include' => false));
 $u = vcm_rows_make_unique(array($skip, $r), array('gw' => array(), 'if' => array()));
-check($u[1]['gw_name'] === 'GWV4_WVPNFRA_PRIV', 'excluded rows do not take names');
+check($u[1]['gw_name'] === 'GWV4_WVPN_FRA_PRIV', 'excluded rows do not take names');
 $man = array_merge($r, array('manual_names' => true));
 $u = vcm_rows_make_unique(array($r, $man), array('gw' => array(), 'if' => array()));
-check($u[1]['gw_name'] === 'GWV4_WVPNFRA_PRIV' && count($u[1]['errors']) === 2, 'manual conflict is an error, not renamed');
+check($u[1]['gw_name'] === 'GWV4_WVPN_FRA_PRIV' && count($u[1]['errors']) === 2, 'manual conflict is an error, not renamed');
 $u = vcm_rows_make_unique(array($man), array('gw' => array(), 'if' => array()));
 check($u[0]['errors'] === array(), 'manual without conflict ok');
 
 // names_unique_update_keeps_own
-config_set_path('gateways/gateway_item', array(array('name' => 'GWV4_WVPNFRA_PRIV', 'interface' => 'opt5')));
-config_set_path('interfaces/opt5', array('descr' => 'I_WVPNFRA_PRIV', 'if' => 'tun_wg0'));
-vcm_list_set('tunnels', array(array('id' => 't1', 'entry' => 'e1', 'filename' => 'de-fra.conf', 'gw_name' => 'GWV4_WVPNFRA_PRIV', 'if_key' => 'opt5')));
+config_set_path('gateways/gateway_item', array(array('name' => 'GWV4_WVPN_FRA_PRIV', 'interface' => 'opt5')));
+config_set_path('interfaces/opt5', array('descr' => 'I_WVPN_FRA_PRIV', 'if' => 'tun_wg0'));
+vcm_list_set('tunnels', array(array('id' => 't1', 'entry' => 'e1', 'filename' => 'de-fra.conf', 'gw_name' => 'GWV4_WVPN_FRA_PRIV', 'if_key' => 'opt5')));
 $taken = vcm_taken_names();
-check(in_array('GWV4_WVPNFRA_PRIV', $taken['gw'], true) && in_array('I_WVPNFRA_PRIV', $taken['if'], true) && in_array('LAN', $taken['if'], true), 'taken names from config');
+check(in_array('GWV4_WVPN_FRA_PRIV', $taken['gw'], true) && in_array('I_WVPN_FRA_PRIV', $taken['if'], true) && in_array('LAN', $taken['if'], true), 'taken names from config');
 $u = vcm_rows_make_unique(array(array_merge($r, array('dup_tunnel' => 't1', 'dup_action' => 'update'))), $taken);
-check($u[0]['gw_name'] === 'GWV4_WVPNFRA_PRIV' && $u[0]['if_name'] === 'I_WVPNFRA_PRIV', 'update keeps own names');
+check($u[0]['gw_name'] === 'GWV4_WVPN_FRA_PRIV' && $u[0]['if_name'] === 'I_WVPN_FRA_PRIV', 'update keeps own names');
 $u = vcm_rows_make_unique(array(array_merge($r, array('dup_tunnel' => 't1', 'dup_action' => 'new'))), $taken);
-check($u[0]['gw_name'] === 'GWV4_WVPNFRA_PRIV2', 'new copy gets new name');
+check($u[0]['gw_name'] === 'GWV4_WVPN_FRA_PRIV2', 'new copy gets new name');
 
 // duplicate
 check(vcm_find_duplicate('DE-FRA.conf', 'e1') === 't1', 'duplicate by file name, case-insensitive');

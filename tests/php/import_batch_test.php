@@ -24,8 +24,8 @@ $byname = array();
 foreach ($b['rows'] as $r) {
 	$byname[$b['files'][$r['file']]['name']] = $r;
 }
-check($byname['de-fra.conf']['gw_name'] === 'GWV4_WVPNFRA_PRIV' && $byname['de-fra.conf']['include'] === true, 'wg row named');
-check($byname['us_nyc.ovpn']['gw_name'] === 'GWV4_OVPNNYC_PRIV', 'ovpn row named');
+check($byname['de-fra.conf']['gw_name'] === 'GWV4_WVPN_FRA_PRIV' && $byname['de-fra.conf']['include'] === true, 'wg row named');
+check($byname['us_nyc.ovpn']['gw_name'] === 'GWV4_OVPN_NYC_PRIV', 'ovpn row named');
 check($byname['random.ovpn']['loc_status'] === 'none' && $byname['random.ovpn']['include'] === false, 'unknown location not included');
 check($b['options']['vlan_mode'] === 'same' && $b['options']['vlans'] === array('lan'), 'vlans preselected from entry');
 
@@ -90,7 +90,7 @@ foreach ($b['rows'] as $k => $r) {
 $p = $post;
 $p['city_code'][$ri] = 'ams';
 $b4 = vcm_batch_apply_post($b, $p);
-check($b4['rows'][$ri]['gw_name'] === 'GWV4_WVPNAMS_PRIV' && $b4['rows'][$ri]['city'] === 'Amsterdam', 'location change renames');
+check($b4['rows'][$ri]['gw_name'] === 'GWV4_WVPN_AMS_PRIV' && $b4['rows'][$ri]['city'] === 'Amsterdam', 'location change renames');
 $p = $post;
 $p['gw_name'][$ri] = 'GW test';
 $b5 = vcm_batch_apply_post($b, $p);
@@ -103,7 +103,7 @@ check($b6['rows'][$ri]['gw_name'] === 'GW_test', 'manual name survives location 
 $p2['gw_name'][$ri] = '';
 $p2['if_name'][$ri] = '';
 $b7 = vcm_batch_apply_post($b6, $p2);
-check($b7['rows'][$ri]['gw_name'] === 'GWV4_WVPNAMS_PRIV' && $b7['rows'][$ri]['manual_names'] === false, 'empty name returns to schema');
+check($b7['rows'][$ri]['gw_name'] === 'GWV4_WVPN_AMS_PRIV' && $b7['rows'][$ri]['manual_names'] === false, 'empty name returns to schema');
 
 // batch_errors
 $p = $post;

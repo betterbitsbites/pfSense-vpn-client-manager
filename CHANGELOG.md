@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.6 – 2026-12-04
+
+- New default name templates with an underscore before the location:
+  `GWV4_{T}VPN_{LOC}_{SHORT}` and `I_{T}VPN_{LOC}_{SHORT}` (e.g.
+  `GWV4_WVPN_FRA_PRIV`). Templates already saved in the settings stay as
+  they are.
+
 ## 0.7.5 – 2026-12-04
 
 - Overview: "VLANs" per tunnel and for the selected tunnels. Check the

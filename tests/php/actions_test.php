@@ -30,7 +30,7 @@ check(count(array_filter($p['changes'], function ($c) { return $c['action'] === 
 check(strpos(json_encode(vcm_tunnel('t1')), 'disabled') === false && config_get_path('interfaces/opt3/enable') !== null, 'plan writes nothing');
 list($r, $o) = run($p);
 check(substr_count($o, 'WRITE_CONFIG:') === 1, 'one write_config');
-check(config_get_path('interfaces/opt3/enable') === null && isset(gw('GWV4_WVPNFRA_PRIV')['disabled']), 'interface off, gateway disabled');
+check(config_get_path('interfaces/opt3/enable') === null && isset(gw('GWV4_WVPN_FRA_PRIV')['disabled']), 'interface off, gateway disabled');
 check(config_get_path('installedpackages/wireguard/peers/item/0/enabled') === 'no' && config_get_path('installedpackages/wireguard/tunnels/item/0/enabled') === 'yes', 'wireguard peer off, assigned tunnel stays enabled');
 check(count(own_rules('t1')) === 4 && count(array_filter(own_rules('t1'), function ($r) { return isset($r['disabled']); })) === 4, 'own NAT rules disabled');
 check(count(array_filter(own_rules('t2'), function ($r) { return isset($r['disabled']); })) === 0, 'other tunnel untouched');
@@ -40,7 +40,7 @@ check(strpos(implode(' ', $GLOBALS['vcm_call_log']), 'interface_bring_down(["opt
 
 // enable again
 list($r, $o) = run(vcm_action_plan('enable', array('t1')));
-check(config_get_path('interfaces/opt3/enable') !== null && !isset(gw('GWV4_WVPNFRA_PRIV')['disabled']) &&
+check(config_get_path('interfaces/opt3/enable') !== null && !isset(gw('GWV4_WVPN_FRA_PRIV')['disabled']) &&
 	config_get_path('installedpackages/wireguard/tunnels/item/0/enabled') === 'yes' &&
 	count(array_filter(own_rules('t1'), function ($r) { return isset($r['disabled']); })) === 0, 'enabled again');
 
@@ -55,7 +55,7 @@ check(!isset(config_get_path('openvpn/openvpn-client/0')['disable']), 'openvpn c
 check(vcm_action_plan('enable', array('t1'))['errors'] !== array(), 'enable an active tunnel: nothing to do');
 
 // blocked by policy rule; batch with t2 runs
-config_set_path('filter/rule', array(array('interface' => 'lan', 'gateway' => 'GWV4_WVPNFRA_PRIV', 'descr' => 'LAN via FRA')));
+config_set_path('filter/rule', array(array('interface' => 'lan', 'gateway' => 'GWV4_WVPN_FRA_PRIV', 'descr' => 'LAN via FRA')));
 $p = vcm_action_plan('disable', array('t1', 't2'));
 check(isset($p['blocked']['t1']) && strpos(implode(' ', $p['blocked']['t1']), 'LAN via FRA') !== false, 't1 blocked with place');
 check($p['done'] === array('t2') && $p['errors'] === array(), 't2 still disabled');
@@ -70,7 +70,7 @@ config_set_path('filter/rule', array());
 // delete
 $GLOBALS['vcm_call_log'] = array();
 list($r, $o) = run(vcm_action_plan('delete', array('t2')));
-check(config_get_path('interfaces/opt4') === null && gw('GWV4_OVPNNYC_PRIV') === null && own_rules('t2') === array(), 'interface, gateway, NAT rules gone');
+check(config_get_path('interfaces/opt4') === null && gw('GWV4_OVPN_NYC_PRIV') === null && own_rules('t2') === array(), 'interface, gateway, NAT rules gone');
 check(config_get_path('openvpn/openvpn-client') === array() && vcm_tunnel('t2') === null, 'client and tunnel record gone');
 check(count(config_get_path('cert', array())) === 0 && count(config_get_path('ca', array())) === 0, 'own certificate and unused CA gone');
 check(strpos(implode(' ', $GLOBALS['vcm_call_log']), 'openvpn_delete') !== false, 'openvpn_delete called');

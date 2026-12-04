@@ -1,8 +1,8 @@
 <?php
 require_once(__DIR__ . '/_boot.php');
 // stub interfaces: wan, lan 10.0.10.0/24, opt1 10.0.20.0/24, opt2 10.0.30.0/24; add VPN opt5, opt6
-config_set_path('interfaces/opt5', array('descr' => 'I_WVPNFRA_PRIV', 'if' => 'tun_wg0'));
-config_set_path('interfaces/opt6', array('descr' => 'I_WVPNAMS_PRIV', 'if' => 'tun_wg1'));
+config_set_path('interfaces/opt5', array('descr' => 'I_WVPN_FRA_PRIV', 'if' => 'tun_wg0'));
+config_set_path('interfaces/opt6', array('descr' => 'I_WVPN_AMS_PRIV', 'if' => 'tun_wg1'));
 $order = vcm_interface_order();
 check($order === array('wan', 'lan', 'opt1', 'opt2', 'opt5', 'opt6'), 'interface order');
 

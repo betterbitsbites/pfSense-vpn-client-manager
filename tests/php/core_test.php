@@ -36,9 +36,9 @@ check(vcm_name_render('I_{T}VPN{LOC}_{SHORT}', array('T' => 'O', 'LOC' => 'DE', 
 check(vcm_name_render('GWV4_{T}VPN{LOC}_{SHORT}', array('T' => 'W', 'LOC' => 'FRA')) === 'GWV4_WVPNFRA', 'render without short');
 
 // name_unique
-check(vcm_name_unique('GWV4_WVPNFRA_PRIV', array('gwv4_wvpnfra_priv')) === 'GWV4_WVPNFRA_PRIV2', 'unique 2');
-check(vcm_name_unique('GWV4_WVPNFRA_PRIV', array('GWV4_WVPNFRA_PRIV', 'GWV4_WVPNFRA_PRIV2')) === 'GWV4_WVPNFRA_PRIV3', 'unique 3');
-check(vcm_name_unique('GWV4_WVPNFRA_PRIV', array('GW_X')) === 'GWV4_WVPNFRA_PRIV', 'unique free');
+check(vcm_name_unique('GWV4_WVPN_FRA_PRIV', array('gwv4_wvpn_fra_priv')) === 'GWV4_WVPN_FRA_PRIV2', 'unique 2');
+check(vcm_name_unique('GWV4_WVPN_FRA_PRIV', array('GWV4_WVPN_FRA_PRIV', 'GWV4_WVPN_FRA_PRIV2')) === 'GWV4_WVPN_FRA_PRIV3', 'unique 3');
+check(vcm_name_unique('GWV4_WVPN_FRA_PRIV', array('GW_X')) === 'GWV4_WVPN_FRA_PRIV', 'unique free');
 $long = str_repeat('A', 31);
 $u = vcm_name_unique($long, array($long));
 check(strlen($u) === 31 && substr($u, -1) === '2', 'unique respects max');

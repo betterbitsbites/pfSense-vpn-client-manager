@@ -1,7 +1,7 @@
 <?php
 require_once(__DIR__ . '/_boot.php');
 vcm_test_two_tunnels();
-$gw = 'GWV4_WVPNFRA_PRIV';
+$gw = 'GWV4_WVPN_FRA_PRIV';
 check(vcm_gateway_usage($gw) === array(), 'unused gateway');
 check(vcm_interface_usage('opt3', 't1') === array(), 'interface with own NAT rules only: unused');
 
@@ -24,7 +24,7 @@ check(strpos($u, '1.2.3.0/24') !== false, 'static route');
 check(strpos($u, '1.1.1.1') !== false, 'dns server gateway');
 check(strpos($u, 'Default gateway') !== false, 'default gateway');
 check(count(vcm_gateway_usage($gw)) === 6, 'six places (got ' . count(vcm_gateway_usage($gw)) . ')');
-check(vcm_gateway_usage('GWV4_OVPNNYC_PRIV') === array(), 'other gateway unused');
+check(vcm_gateway_usage('GWV4_OVPN_NYC_PRIV') === array(), 'other gateway unused');
 
 $u = vcm_interface_usage('opt3', 't1');
 check(count($u) === 1 && strpos($u[0], 'allow on vpn if') !== false, 'firewall rule on interface');

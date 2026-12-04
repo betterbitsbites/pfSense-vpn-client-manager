@@ -9,7 +9,7 @@ config_set_path('gateways/gateway_item', array(
 	array('name' => 'GW_FOREIGN', 'interface' => 'opt1', 'gateway' => '10.9.0.1', 'monitor' => '9.9.9.1'),
 	array('name' => 'GW_NOMON', 'interface' => 'opt2', 'gateway' => '10.8.0.1'),
 	array('name' => 'GW_OFF', 'interface' => 'opt2', 'gateway' => '10.7.0.1', 'monitor' => '9.9.9.3', 'monitor_disable' => ''),
-	array('name' => 'GWV4_WVPNFRA_PRIV', 'interface' => 'opt3', 'gateway' => '10.64.0.2', 'monitor' => '9.9.9.2', 'descr' => '[VCM:t1] x'),
+	array('name' => 'GWV4_WVPN_FRA_PRIV', 'interface' => 'opt3', 'gateway' => '10.64.0.2', 'monitor' => '9.9.9.2', 'descr' => '[VCM:t1] x'),
 ));
 $u = vcm_pool_usage();
 check(($u['9.9.9.1'][0]['gw'] ?? '') === 'GW_FOREIGN' && $u['9.9.9.1'][0]['tid'] === null, 'foreign gateway uses its monitor IP');

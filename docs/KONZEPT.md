@@ -52,8 +52,8 @@ Gateway- und Interface-Namen folgen einem festen Schema. Es ist in den Einstellu
 
 | Objekt | Vorlage | Beispiel |
 | --- | --- | --- |
-| Gateway | `GWV4_{T}VPN{LOC}_{SHORT}` | `GWV4_WVPNFRA_PRIV`, `GWV4_OVPNAMS_PRIV` |
-| Interface | `I_{T}VPN{LOC}_{SHORT}` | `I_WVPNFRA_PRIV` |
+| Gateway | `GWV4_{T}VPN_{LOC}_{SHORT}` | `GWV4_WVPN_FRA_PRIV`, `GWV4_OVPN_AMS_PRIV` |
+| Interface | `I_{T}VPN_{LOC}_{SHORT}` | `I_WVPN_FRA_PRIV` |
 
 - `GWV4_`: In pfSense gehört jedes Gateway zu genau einer Adressfamilie. Steht die Familie im Namen, passt später ein IPv6-Gateway desselben Tunnels (`GWV6_…`) daneben, ohne dass etwas umbenannt werden muss. Bis 0.4.0 war `GW_` vorbelegt; bestehende Installationen behalten ihre gespeicherte Vorlage, und ein erneuter Import behält die Namen vorhandener Tunnel.
 - `{T}`: `W` für WireGuard, `O` für OpenVPN.

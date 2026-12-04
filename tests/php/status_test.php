@@ -2,13 +2,13 @@
 // env: OVPN_UP=1
 require_once(__DIR__ . '/_boot.php');
 putenv('WG_HANDSHAKE=tun_wg0:' . (time() - 30));
-putenv('GW_STATUS=GWV4_WVPNFRA_PRIV:none:12.3:0.0');
+putenv('GW_STATUS=GWV4_WVPN_FRA_PRIV:none:12.3:0.0');
 $res = vcm_test_two_tunnels(array('de-fra.conf', 'us_nyc.ovpn'), '');
 check($res['ok'] && $res['tunnels'] === array('t1', 't2'), 'setup: two tunnels');
 // monitor only for t1
 $gws = config_get_path('gateways/gateway_item');
 foreach ($gws as $i => $g) {
-	if ($g['name'] === 'GWV4_WVPNFRA_PRIV') {
+	if ($g['name'] === 'GWV4_WVPN_FRA_PRIV') {
 		unset($gws[$i]['monitor_disable']);
 		$gws[$i]['monitor'] = '9.9.9.9';
 	}
@@ -33,7 +33,7 @@ check($s1['key_age_days'] === 280 && $s1['key_expires_in'] === 20, 'key age and 
 check(vcm_tunnel_status(vcm_tunnel('t2'), $ctx)['key_age_days'] === 0, 'fresh key');
 
 // gateway down / unknown
-putenv('GW_STATUS=GWV4_WVPNFRA_PRIV:down:0:100');
+putenv('GW_STATUS=GWV4_WVPN_FRA_PRIV:down:0:100');
 check(vcm_tunnel_status(vcm_tunnel('t1'), vcm_status_context())['gw_status'] === 'down', 'gateway down');
 putenv('GW_STATUS=');
 check(vcm_tunnel_status(vcm_tunnel('t1'), vcm_status_context())['gw_status'] === 'unknown', 'gateway without dpinger: unknown');
