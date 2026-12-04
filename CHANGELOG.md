@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.4.0 – 2026-12-04
+
+Phase 4: overview, actions, protection checks, NAT coverage, NAT cleanup.
+
+- Overview grouped by entry → type → location with tunnel state (WireGuard
+  handshake, OpenVPN connection), gateway state with latency/loss (dpinger),
+  monitor IP or "not monitored", VLANs from the tunnel's own NAT rules, key age
+  and expiry, and missing objects.
+- Actions per tunnel and for the selected ones: restart (no config change),
+  activate, deactivate, delete. Activate/deactivate switch interface, tunnel or
+  client, gateway and the tunnel's own NAT rules together; delete removes them,
+  the tunnel's certificate and an unused CA created by the package. Every
+  change is listed for confirmation; one write_config per action.
+- Protection: deactivate and delete are blocked while the gateway is used by a
+  policy rule (also through a gateway group), a gateway group, a static route,
+  a DNS server or as default gateway; delete also while the interface has
+  firewall rules, port forwards, 1:1 NAT, other outbound NAT rules, interface
+  groups, shaper queues or bridges. Blocked tunnels are left out of a batch and
+  named with the places.
+- WireGuard tunnels with the same address: activating one offers "Switch"
+  (deactivate the active one, activate this one), subject to the same checks.
+- Notice for interfaces without (or with incomplete) outbound NAT rules to the
+  tunnels, with "Add to tunnels" and "Exclude deliberately"; excluded
+  interfaces are listed under Settings.
+- Tidy up NAT: all outbound NAT rules in a fixed order without changing which
+  rule matches first; exact interface subnets become "<interface> subnets";
+  wider networks can be kept, set to one interface or split.
+
 ## 0.3.3 – 2026-12-04
 
 - "Upload and preview" and the "Save" buttons of providers and entries are

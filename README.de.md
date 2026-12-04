@@ -6,13 +6,35 @@ Tunnel, Interface, Gateway (mit Monitor-IP) und Outbound-NAT, inklusive
 sauberem Entfernen. English: [README.md](README.md). Konzept:
 [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Stand: Version 0.3.0 (Phase 3 von 8).** Das Paket lässt sich installieren,
-> erscheint unter *VPN > VPN Client Manager* und verwaltet Anbieter, Einträge
-> (Accounts) und Einstellungen, importiert Anbieter-Dateien und legt die
-> Tunnel nach einer Bestätigung an. Die Übersicht mit Status und Aktionen
-> folgt in der nächsten Phase ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
+> **Stand: Version 0.4.0 (Phase 4 von 8).** Das Paket importiert
+> Anbieter-Dateien, legt die Tunnel nach einer Bestätigung an und verwaltet
+> sie in einer Übersicht. Der Monitoring-Pool folgt in der nächsten Phase
+> ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## Was 0.3.0 enthält
+## Was 0.4.0 enthält
+
+- **Übersicht** (Reiter *Übersicht*): alle verwalteten Tunnel nach Eintrag,
+  Typ und Standort gruppiert, mit Tunnelstatus (WireGuard: letzter
+  Handshake), Gateway-Status, Latenz und Verlust, Monitor-IP bzw. „nicht
+  überwacht“, VLANs und Schlüsselalter. Neu starten, Aktivieren,
+  Deaktivieren und Löschen pro Tunnel oder für die angekreuzten; jede
+  Änderung wird vorher zur Bestätigung aufgelistet. Steckt das Gateway noch
+  in einer Policy-Regel, Gateway-Gruppe, statischen Route, als DNS-Gateway
+  oder Standard-Gateway, sind Deaktivieren und Löschen gesperrt; Löschen
+  außerdem, solange das Interface Firewall-Regeln, Port-Forwards, eigene
+  NAT-Regeln, Gruppen, Shaper-Queues oder Bridges hat. Die Seite nennt jede
+  Stelle.
+- **Wechseln:** Beim Aktivieren eines WireGuard-Tunnels, dessen Adresse ein
+  anderer aktiver Tunnel nutzt, bietet die Seite an, die beiden zu wechseln.
+- **Nicht abgedeckte Interfaces:** Ein Hinweis nennt Interfaces (z. B. ein
+  neues VLAN) ohne Outbound-NAT-Regeln zu den Tunneln, mit „Zu Tunneln
+  hinzufügen“ (Vorschau, Bestätigung) und „Bewusst ausnehmen“ (rückgängig in
+  den Einstellungen).
+- **NAT aufräumen:** sortiert alle Outbound-NAT-Regeln (nach Source, ISAKMP
+  zuerst, WAN zuerst), ohne zu ändern, was sie treffen, und stellt Sources,
+  die genau einem Interface-Subnetz entsprechen, auf „<Interface> subnets“
+  um. Vorschau vorher/nachher, Auswahl pro Regel für größere Netze, Änderung
+  erst nach Bestätigung.
 
 - **Import** (Reiter *Import*): mehrere WireGuard- und OpenVPN-Dateien eines
   Eintrags auf einmal hochladen; die Vorschau zeigt Typ, Standort (aus dem

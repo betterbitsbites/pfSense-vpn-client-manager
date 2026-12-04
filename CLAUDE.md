@@ -23,7 +23,7 @@ Dieses Repo enthält ein pfSense-Paket, das noch gebaut werden muss. Die vollst�
 2. Implementierungsplan in Phasen schreiben, z. B.: Datenmodell + Paketgerüst → Import (Typ-/Standort-Erkennung, Vorschau) → Anlegen von Tunnel/Interface/Gateway/NAT → Übersicht + Aktionen + Schutzprüfungen → Monitoring-Pool → Soll/Ist-Erkennung → Zugangsdaten/Schlüssel → Leak-Check.
 3. Jede Phase so bauen, dass sie auf einer echten pfSense testbar ist.
 
-## Dateien (Stand 0.3.0)
+## Dateien (Stand 0.4.0)
 
 | Datei | Zweck |
 |---|---|
@@ -33,9 +33,12 @@ Dieses Repo enthält ein pfSense-Paket, das noch gebaut werden muss. Die vollst�
 | `files/usr/local/pkg/vpnclientmanager_import.inc` | Import: Normalisieren, Typ-Erkennung, WireGuard-/OpenVPN-Parser, Standort aus Dateinamen, Namen/Dubletten/VLAN-/Gültigkeits-Vorbelegung, Stapel unter `/var/db/vcm_import` (0600, 24 h) |
 | `files/usr/local/pkg/vpnclientmanager_build.inc` | Sollzustand: WireGuard-Tunnel/Peer, OpenVPN-Client, CA/Zertifikat (Wiederverwendung), Interface, Gateway, freie Nummern, Namensprüfung, Vorschlag Standard-Gateway |
 | `files/usr/local/pkg/vpnclientmanager_nat.inc` | Outbound-NAT: Regeln wie pfSense-Automatik, Sortierschlüssel (auch für „NAT aufräumen“), Einfügen ohne Verhaltensänderung, Modus |
-| `files/usr/local/pkg/vpnclientmanager_apply.inc` | `vcm_call()`, Plan eines Imports (Änderungsliste + neue Config-Werte), Ausführen mit einem `write_config` und Reloads |
+| `files/usr/local/pkg/vpnclientmanager_apply.inc` | `vcm_call()`, Plan eines Imports (Änderungsliste + neue Config-Werte), Besitzprüfung bei Updates |
+| `files/usr/local/pkg/vpnclientmanager_status.inc` | Status lesen: Tunnel, Handshake, Gateway (dpinger), VLANs aus eigenen NAT-Regeln, Schlüsselalter |
+| `files/usr/local/pkg/vpnclientmanager_guard.inc` | Schutzprüfungen: wo Gateway und Interface noch benutzt werden |
+| `files/usr/local/pkg/vpnclientmanager_actions.inc` | `vcm_paths_execute()` (ein `write_config`, Reloads), Aktionen (aktivieren, deaktivieren, wechseln, löschen, neu starten), NAT-Abdeckung, NAT aufräumen, Änderungstabelle |
 | `files/usr/local/pkg/vpnclientmanager_providers.json` | Eingebaute Anbieterwerte (Format siehe Konzept) |
-| `files/usr/local/www/vpn_vcm_*.php` | Seiten (Übersicht, Import, Anbieter, Einstellungen) |
+| `files/usr/local/www/vpn_vcm_*.php` | Seiten (Übersicht, Import, Anbieter, Einstellungen, NAT aufräumen) |
 | `files/usr/local/pkg/vpnclientmanager.xml`, `info.xml`, `priv.inc` | Paket-Metadaten, Menü, Privileg |
 | `Makefile`, `pkg-plist` | Port-Form; `tools/plist_check.sh` hält `pkg-plist` und `files/` gleich |
 | `install.sh`, `uninstall.sh`, `tools/build_release.sh`, `tools/release_targets.txt`, `.github/workflows/release.yml` | Bau auf der pfSense, Release-Pakete pro pfSense-Version |

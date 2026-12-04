@@ -6,12 +6,31 @@ imported server it creates the tunnel, interface, gateway (with monitor IP) and
 outbound NAT rules, and it removes them cleanly again.
 German: [README.de.md](README.de.md). Concept: [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Status: version 0.3.0 (phase 3 of 8).** The package imports provider
-> files and creates the tunnels after a confirmation. The overview with
-> status and actions follows in the next phase
+> **Status: version 0.4.0 (phase 4 of 8).** The package imports provider
+> files, creates the tunnels after a confirmation and manages them in an
+> overview. The monitoring pool follows in the next phase
 > ([roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## What is there in 0.3.0
+## What is there in 0.4.0
+
+- **Overview** (tab *Overview*): all managed tunnels grouped by entry, type
+  and location with tunnel state (WireGuard: last handshake), gateway state,
+  latency and loss, monitor IP or "not monitored", VLANs and key age. Restart,
+  activate, deactivate and delete per tunnel or for the selected tunnels;
+  every change is listed for confirmation first. A tunnel whose gateway is
+  still used (policy rule, gateway group, static route, DNS server, default
+  gateway) cannot be deactivated or deleted; deleting is also blocked while
+  its interface has firewall rules, port forwards, own NAT rules, groups,
+  shaper queues or bridges. The page names every place.
+- **Switch:** activating a WireGuard tunnel whose address is used by another
+  active tunnel offers to switch them.
+- **Uncovered interfaces:** a notice names interfaces (e.g. a new VLAN) without
+  outbound NAT rules to the tunnels, with "Add to tunnels" (preview,
+  confirmation) and "Exclude deliberately" (undo under Settings).
+- **Tidy up NAT:** sorts all outbound NAT rules (by source, ISAKMP first, WAN
+  first) without changing what they match, and sets sources that are exactly
+  an interface subnet to "<interface> subnets". Preview before/after, a choice
+  per rule for wider networks, changes only after confirmation.
 
 - **Import** (tab *Import*): upload several WireGuard and OpenVPN files of an
   entry at once; the preview shows type, location (from the file name), gateway

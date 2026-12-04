@@ -19,7 +19,7 @@ if [ "$1" = "--build" ]; then
 fi
 
 NAME="pfSense-pkg-VPNClientManager"
-VERSION="0.3.3"
+VERSION="0.4.0"
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d /tmp/vcmbuild.XXXXXX)
 ROOT="${WORK}/root"
