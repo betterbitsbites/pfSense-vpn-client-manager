@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.1 – 2026-12-04
+
+- Monitoring pool: added IPs were reported as added, but the pool stayed
+  empty. pfSense reads the element name `pool` in config.xml always as a list
+  (DHCP pools) and re-reads the file after every save, so the IPs sat one
+  level deeper than the package looked. The pool is now stored as
+  `monitorpool`; IPs saved by 0.5.0 are found and moved on the next save or
+  update. A test checks every key of the package against pfSense's list of
+  such names.
+
 ## 0.5.0 – 2026-12-04
 
 - New tab *Monitoring pool*: monitor IPs with their use by all gateways,

@@ -12,15 +12,15 @@ check(strpos($o, 'name="add_ips"') !== false && strpos($o, 'name="url"') !== fal
 // add by hand with ping
 $o = render_page($P, array('add' => '1', 'add_ips' => "9.9.9.1 # a\n9.9.9.2\nnonsense", 'descr' => 'mine'), array(), null, array('PING_OK' => '9.9.9.1'));
 $cfg = $GLOBALS['page_cfg'];
-$ips = array_column($cfg['installedpackages']['vpnclientmanager']['pool']['item'] ?? array(), 'ip');
+$ips = array_column($cfg['installedpackages']['vpnclientmanager']['monitorpool']['item'] ?? array(), 'ip');
 check($ips === array('9.9.9.1') && substr_count($o, 'WRITE_CONFIG:') === 1, 'answering IP added, one write');
 check(strpos($o, '9.9.9.2') !== false && strpos($o, 'nonsense') !== false && strpos($o, 'INFO[warning]') !== false, 'not answering and invalid named');
 $o = render_page($P, array('add' => '1', 'add_ips' => '9.9.9.2', 'descr' => '', 'force' => 'yes'), array(), $cfg, array('PING_OK' => ''));
 $cfg = $GLOBALS['page_cfg'];
-check(count($cfg['installedpackages']['vpnclientmanager']['pool']['item']) === 2, 'force adds the silent IP');
+check(count($cfg['installedpackages']['vpnclientmanager']['monitorpool']['item']) === 2, 'force adds the silent IP');
 
 // table: usage, labels, escaping, outside-pool usage
-$cfg['installedpackages']['vpnclientmanager']['pool']['item'][] = array('ip' => '9.9.9.3', 'descr' => '<script>x</script>', 'source' => 'u1', 'missing_since' => '2026-12-01');
+$cfg['installedpackages']['vpnclientmanager']['monitorpool']['item'][] = array('ip' => '9.9.9.3', 'descr' => '<script>x</script>', 'source' => 'u1', 'missing_since' => '2026-12-01');
 $cfg['gateways']['gateway_item'] = array(
 	array('name' => 'GW_FOREIGN', 'interface' => 'opt1', 'gateway' => '10.9.0.1', 'monitor' => '9.9.9.1'),
 	array('name' => 'GW_OTHER', 'interface' => 'opt2', 'gateway' => '10.8.0.1', 'monitor' => '8.8.4.4'),
@@ -33,12 +33,12 @@ check(preg_match('/8\.8\.4\.4.*GW_OTHER/s', $o) === 1, 'monitor IPs outside the 
 
 // remove: used IP kept
 $o = render_page($P, array('sel' => array('9.9.9.1', '9.9.9.2'), 'remove' => '1'), array(), $cfg);
-$ips = array_column($GLOBALS['page_cfg']['installedpackages']['vpnclientmanager']['pool']['item'], 'ip');
+$ips = array_column($GLOBALS['page_cfg']['installedpackages']['vpnclientmanager']['monitorpool']['item'], 'ip');
 check(in_array('9.9.9.1', $ips, true) && !in_array('9.9.9.2', $ips, true) && strpos($o, 'GW_FOREIGN') !== false, 'remove keeps used IP and names the gateway');
 
 // ping selected
 $o = render_page($P, array('sel' => array('9.9.9.3'), 'ping' => '1'), array(), $cfg, array('PING_OK' => '9.9.9.3'));
-$row = array_column($GLOBALS['page_cfg']['installedpackages']['vpnclientmanager']['pool']['item'], null, 'ip')['9.9.9.3'];
+$row = array_column($GLOBALS['page_cfg']['installedpackages']['vpnclientmanager']['monitorpool']['item'], null, 'ip')['9.9.9.3'];
 check($row['ping'] === 'ok' && substr_count($o, 'WRITE_CONFIG:') === 1, 'ping check stored');
 
 // lists: add, fetch, delete

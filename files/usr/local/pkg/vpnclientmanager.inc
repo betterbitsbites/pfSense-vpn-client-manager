@@ -19,7 +19,7 @@ require_once('/usr/local/pkg/vpnclientmanager_guard.inc');
 require_once('/usr/local/pkg/vpnclientmanager_actions.inc');
 require_once('/usr/local/pkg/vpnclientmanager_pool.inc');
 
-const VCM_VERSION = '0.5.0';
+const VCM_VERSION = '0.5.1';
 const VCM_CFG = 'installedpackages/vpnclientmanager';
 /* Longest name for gateways and interfaces (to be confirmed on pfSense 2.9) */
 const VCM_NAME_MAX = 31;
@@ -629,7 +629,12 @@ function vcm_install() {
 	}
 	/* an update removes the old package (and its cron job) first */
 	vcm_pool_cron_sync(false);
-	if ($new !== $cur || config_get_path('cron', array()) !== $cron) {
+	/* pool IPs stored by 0.5.0 under a key pfSense reads as a list */
+	$moved = (bool)vcm_pool_legacy();
+	if ($moved) {
+		vcm_pool_set(vcm_pool());
+	}
+	if ($new !== $cur || $moved || config_get_path('cron', array()) !== $cron) {
 		write_config('VPN Client Manager: installed');
 	}
 	return true;
