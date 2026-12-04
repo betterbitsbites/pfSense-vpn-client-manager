@@ -6,14 +6,22 @@ imported server it creates the tunnel, interface, gateway (with monitor IP) and
 outbound NAT rules, and it removes them cleanly again.
 German: [README.de.md](README.de.md). Concept: [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Status: version 0.7.0 (phase 7 of 8).** The package imports provider
+> **Status: version 0.8.0 (all 8 phases).** The package imports provider
 > files, creates the tunnels after a confirmation, manages them in an
-> overview, hands out monitor IPs from a pool, detects manual changes and
-> maintains credentials and keys. A leak check follows in the last phase
+> overview, hands out monitor IPs from a pool, detects manual changes,
+> maintains credentials and keys and checks for leaks
 > ([roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## What is there in 0.7.0
+## What is there in 0.8.0
 
+- **Leak check** (tab *Leak check*): for every network sent through a VPN
+  tunnel a traffic light with reasons, whether its traffic can leave over WAN
+  when the tunnel is down: "Skip rules when gateway is down" set, no outbound
+  NAT on WAN for the network (automatic/hybrid mode, manual rules, "Do not
+  NAT"), its VPN rules set a tag that a floating rule blocks out on every WAN,
+  and a note when the network has IPv6 (only IPv4 goes through the tunnels).
+  It only reads the configuration and changes nothing; every finding names
+  where to fix it.
 - **New credentials** (tab *Providers*, edit an entry): a changed OpenVPN
   user name or password, or a new shared WireGuard key (offered when all
   WireGuard files of the entry had the same key, e.g. Mullvad), is written

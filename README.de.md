@@ -6,14 +6,23 @@ Tunnel, Interface, Gateway (mit Monitor-IP) und Outbound-NAT, inklusive
 sauberem Entfernen. English: [README.md](README.md). Konzept:
 [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Stand: Version 0.7.0 (Phase 7 von 8).** Das Paket importiert
+> **Stand: Version 0.8.0 (alle 8 Phasen).** Das Paket importiert
 > Anbieter-Dateien, legt die Tunnel nach einer Bestätigung an, verwaltet sie
 > in einer Übersicht, vergibt Monitor-IPs aus einem Pool, erkennt Änderungen
-> von Hand und pflegt Zugangsdaten und Schlüssel. Ein Leak-Check folgt in der
-> letzten Phase ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
+> von Hand, pflegt Zugangsdaten und Schlüssel und prüft auf Lecks
+> ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## Was 0.7.0 enthält
+## Was 0.8.0 enthält
 
+- **Leak-Check** (Reiter *Leak-Check*): für jedes Netz, das über einen
+  VPN-Tunnel geht, eine Ampel mit Begründung, ob sein Verkehr bei
+  ausgefallenem Tunnel über WAN hinausgehen kann: „Skip rules when gateway is
+  down“ gesetzt, kein Outbound-NAT auf WAN für das Netz (Modus
+  automatisch/hybrid, manuelle Regeln, „Do not NAT“), seine VPN-Regeln setzen
+  ein Tag, das eine Floating-Regel auf jedem WAN ausgehend sperrt, und ein
+  Hinweis, wenn das Netz IPv6 hat (nur IPv4 geht über die Tunnel). Er liest
+  nur die Konfiguration und ändert nichts; jeder Befund nennt, wo man ihn
+  behebt.
 - **Neue Zugangsdaten** (Reiter *Anbieter*, Eintrag bearbeiten): Ein
   geänderter OpenVPN-Benutzername oder -Passwort oder ein neuer gemeinsamer
   WireGuard-Schlüssel (angeboten, wenn alle WireGuard-Dateien des Eintrags
