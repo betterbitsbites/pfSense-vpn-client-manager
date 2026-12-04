@@ -23,7 +23,7 @@ $pglinks = array('', '@self', '@self');
 $h = function ($s) {
 	return htmlspecialchars((string)$s);
 };
-$actions_ok = array('enable', 'disable', 'delete');
+$actions_ok = array('enable', 'disable', 'delete', 'foreigngw');
 $valid_ids = function ($list) {
 	$out = array();
 	foreach ((array)$list as $id) {
@@ -149,7 +149,8 @@ if (isset($_POST['act']) || isset($_POST['bulk'])) {
 			return vcm_tunnel($id)['gw_name'];
 		}, $plan['done']);
 		$list = implode(', ', $names);
-		$labels = array('enable' => vcm_t('Activated: %s', $list), 'disable' => vcm_t('Deactivated: %s', $list), 'delete' => vcm_t('Deleted: %s', $list));
+		$labels = array('enable' => vcm_t('Activated: %s', $list), 'disable' => vcm_t('Deactivated: %s', $list), 'delete' => vcm_t('Deleted: %s', $list),
+			'foreigngw' => vcm_t('Other gateways removed from: %s', $list));
 		/* answer the browser first: the reloads of many tunnels take longer than the web server waits */
 		$job = vcm_job_start();
 		vcm_job_detach('vpn_vcm_overview.php?job=' . $job);
@@ -310,7 +311,8 @@ if ($monitor_ids) {
 
 if ($confirm !== '' && $confirm_ids) {
 	$plan = vcm_action_plan($confirm, $confirm_ids, array('switch' => $switch));
-	$titles = array('enable' => vcm_t('Confirm: activate tunnels'), 'disable' => vcm_t('Confirm: deactivate tunnels'), 'delete' => vcm_t('Confirm: delete tunnels'));
+	$titles = array('enable' => vcm_t('Confirm: activate tunnels'), 'disable' => vcm_t('Confirm: deactivate tunnels'), 'delete' => vcm_t('Confirm: delete tunnels'),
+		'foreigngw' => vcm_t('Confirm: remove other gateways from tunnel interfaces'));
 	$url = 'vpn_vcm_overview.php?confirm=' . $confirm . '&ids=' . implode(',', $confirm_ids) . ($switch ? '&switch=1' : '');
 	if ($plan['blocked']) {
 		$li = '';
@@ -417,6 +419,20 @@ if ($cov['uncovered'] || $cov['partial']) {
 		}, $missing)))) . $btns($ifk) . '</li>';
 	}
 	print_info_box(vcm_t('Interfaces not covered by the VPN tunnels:') . '<ul>' . $li . '</ul>', $cov['uncovered'] ? 'warning' : 'info', false);
+}
+
+/* other gateways on tunnel interfaces (left over from an interface deleted earlier) */
+$li = '';
+foreach (vcm_tunnels() as $t) {
+	$fg = vcm_foreign_gateways($t);
+	if ($fg) {
+		$li .= '<li><strong>' . $h(vcm_if_label($t['if_key'])) . '</strong>: ' . $h(implode(', ', $fg)) .
+			' <a class="btn btn-xs btn-danger" href="' . $h('vpn_vcm_overview.php?confirm=foreigngw&ids=' . $t['id']) . '">' . vcm_t('Remove') . '</a></li>';
+	}
+}
+if ($li !== '') {
+	print_info_box(vcm_t('Other gateways on tunnel interfaces (probably left over from an interface deleted earlier; removed only after a confirmation and only when nothing uses them):') .
+		'<ul>' . $li . '</ul>', 'warning', false);
 }
 
 /* entry → type → tunnels sorted by country, city, gateway name */

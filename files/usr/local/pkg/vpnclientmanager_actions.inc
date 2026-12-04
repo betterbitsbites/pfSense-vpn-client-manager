@@ -206,6 +206,22 @@ function vcm_action_plan($action, $tids, $opts = array()) {
 				}
 				vcm_tunnel_switch($plan, $st, $t, true);
 			}
+		} elseif ($action === 'foreigngw') {
+			/* gateways of other origin on the tunnel interface, e.g. left over from an interface deleted earlier */
+			foreach (vcm_foreign_gateways($t) as $name) {
+				$u = array_merge(vcm_gateway_usage($name), vcm_monitor_usage(vcm_gateway_monitor_ip($name)));
+				foreach ($u as $x) {
+					$why[] = vcm_t('Gateway %1$s: %2$s', $name, $x);
+				}
+				if (!$u) {
+					$i = vcm_list_index($st['gws'], 'name', $name);
+					if ($i !== null) {
+						array_splice($st['gws'], $i, 1);
+						$plan['changes'][] = array('kind' => 'gateway', 'action' => 'remove', 'label' => $name,
+							'detail' => vcm_t('other gateway on interface %s', vcm_if_label($t['if_key'])));
+					}
+				}
+			}
 		} elseif ($action === 'delete') {
 			$why = array_merge(vcm_gateway_usage($t['gw_name']), vcm_monitor_usage(vcm_gateway_monitor_ip($t['gw_name'])),
 				vcm_interface_usage($t['if_key'], $t['id']));
@@ -364,6 +380,16 @@ function vcm_monitor_plan($assign) {
  * last written (stored target state, so the monitor IP stays), or as the
  * import builds it. A WireGuard interface points to it again.
  */
+function vcm_foreign_gateways($t) {
+	$out = array();
+	foreach ((array)config_get_path('gateways/gateway_item', array()) as $g) {
+		if (is_array($g) && ($g['interface'] ?? '') === ($t['if_key'] ?? '') && ($g['name'] ?? '') !== $t['gw_name'] && ($g['name'] ?? '') !== '') {
+			$out[] = (string)$g['name'];
+		}
+	}
+	return $out;
+}
+
 function vcm_gateway_restore(&$plan, &$st, $t) {
 	$sg = vcm_soll_get($t)['gateway'] ?? null;
 	if (is_array($sg) && ($sg['name'] ?? '') === $t['gw_name']) {

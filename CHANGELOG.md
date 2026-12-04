@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.2 – 2026-12-05
+
+- Overview: a notice names other gateways on the interface of a tunnel
+  (usually left over from an interface deleted earlier, whose number the
+  tunnel got) with a "Remove" button. After a confirmation they are removed;
+  a gateway that a group, rule, route or DNS server still uses stays, with
+  the reason.
+
 ## 0.8.1 – 2026-12-05
 
 - Activating a tunnel whose gateway was removed outside the package adds the
