@@ -588,7 +588,8 @@ function vcm_entry_save($e) {
 	$row = $old;
 	foreach (vcm_entry_defaults() as $k => $v) {
 		if ($k !== 'id' && array_key_exists($k, $e)) {
-			$row[$k] = trim((string)$e[$k]);
+			/* a password may begin or end with a space */
+			$row[$k] = ($k === 'ovpn_pass') ? (string)$e[$k] : trim((string)$e[$k]);
 		}
 	}
 	if (($e['ovpn_pass'] ?? '') === '') {

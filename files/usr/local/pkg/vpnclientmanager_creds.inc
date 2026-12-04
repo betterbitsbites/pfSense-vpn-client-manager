@@ -18,22 +18,38 @@ function vcm_creds_changed($old, $in) {
 		$out[] = 'ovpn';
 	}
 	$key = trim((string)($in['wg_privkey'] ?? ''));
-	if ($key !== '' && $key !== (string)($old['wg_privkey'] ?? '')) {
+	$addr = vcm_creds_address((string)($in['wg_address'] ?? ''));
+	if (($key !== '' && $key !== (string)($old['wg_privkey'] ?? '')) ||
+	    ($addr !== '' && $addr !== (string)($old['wg_address'] ?? ''))) {
 		$out[] = 'wg';
 	}
 	return $out;
 }
 
+/* Tunnel address as stored (IPv4/bits, /32 added); '' = none, null = invalid */
+function vcm_creds_address($a) {
+	$a = trim((string)$a);
+	if ($a === '') {
+		return '';
+	}
+	list($ip, $bits) = array_pad(explode('/', $a, 2), 2, '32');
+	if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false || !ctype_digit($bits) || (int)$bits < 1 || (int)$bits > 32) {
+		return null;
+	}
+	return $ip . '/' . (int)$bits;
+}
+
 /*
  * Plan for new credentials of entry $eid. $in: ovpn_user, ovpn_pass ('' =
- * keep), wg_privkey ('' = keep). OpenVPN clients of the entry get user name
+ * keep), wg_privkey ('' = keep), wg_address (new tunnel address, '' = keep;
+ * providers like Mullvad give every key its own address). OpenVPN clients of the entry get user name
  * and password; WireGuard tunnels that use the shared key of the entry get
  * the new key (tunnels with an own key stay, they are renewed by an import).
  * $extra: further entry fields saved with it (name, validity, warning).
  */
 function vcm_creds_plan($eid, $in, $extra = array()) {
 	$plan = array('errors' => array(), 'changes' => array(), 'paths' => array(),
-		'reload' => array('ovpn' => array(), 'wg' => array()), 'tunnels' => array(), 'entry' => null, 'affected' => 0);
+		'reload' => array('ovpn' => array(), 'wg' => array(), 'if' => array()), 'tunnels' => array(), 'entry' => null, 'affected' => 0);
 	$e = vcm_entry((string)$eid);
 	if ($e === null) {
 		$plan['errors'][] = vcm_t('Unknown entry.');
@@ -48,8 +64,17 @@ function vcm_creds_plan($eid, $in, $extra = array()) {
 		$plan['errors'][] = vcm_t('The new WireGuard key is not a valid private key.');
 		return $plan;
 	}
+	$addr = vcm_creds_address((string)($in['wg_address'] ?? ''));
+	if ($addr === null) {
+		$plan['errors'][] = vcm_t('The new tunnel address must be an IPv4 address, optionally with /bits (e.g. 10.64.12.34/32).');
+		return $plan;
+	}
 	$old_key = (string)$e['wg_privkey'];
 	$new_key = ($key !== '' && $key !== $old_key) ? $key : '';
+	$new_addr = ($addr !== '' && $addr !== (string)$e['wg_address']) ? $addr : '';
+	$gws = config_get_path('gateways/gateway_item', array());
+	$gws = is_array($gws) ? $gws : array();
+	$gw_changed = false;
 	$ovpn_new = ($user !== $e['ovpn_user'] || $pass !== $e['ovpn_pass']);
 
 	$ch = function ($kind, $act, $name, $detail = '') use (&$plan) {
@@ -75,7 +100,7 @@ function vcm_creds_plan($eid, $in, $extra = array()) {
 					$ch('ovpn_client', 'update', (string)($c['description'] ?? $t['gw_name']), vcm_t('user name and password'));
 				}
 			}
-		} elseif ($t['type'] === 'wg' && $new_key !== '') {
+		} elseif ($t['type'] === 'wg' && ($new_key !== '' || $new_addr !== '')) {
 			foreach ($wgt as $i => $w) {
 				if (!is_array($w) || ($w['name'] ?? '') !== ($t['wg_name'] ?? '')) {
 					continue;
@@ -84,14 +109,35 @@ function vcm_creds_plan($eid, $in, $extra = array()) {
 					$ch('wg_tunnel', 'keep', $w['name'], vcm_t('own key, renew it by importing new files'));
 					continue;
 				}
-				$wgt[$i]['privatekey'] = $new_key;
-				$wgt[$i]['publickey'] = vcm_wg_pubkey($new_key);
-				$plan['reload']['wg'][] = $w['name'];
-				$t['key_date'] = date('Y-m-d');
-				$plan['tunnels'][] = $t;
-				$wg_changed = true;
 				$plan['affected']++;
-				$ch('wg_tunnel', 'update', $w['name'], vcm_t('new private key (public key %s…)', substr($wgt[$i]['publickey'], 0, 8)));
+				if ($new_key !== '') {
+					$wgt[$i]['privatekey'] = $new_key;
+					$wgt[$i]['publickey'] = vcm_wg_pubkey($new_key);
+					$plan['reload']['wg'][] = $w['name'];
+					$t['key_date'] = date('Y-m-d');
+					$wg_changed = true;
+					$ch('wg_tunnel', 'update', $w['name'], vcm_t('new private key (public key %s…)', substr($wgt[$i]['publickey'], 0, 8)));
+				}
+				if ($new_addr !== '') {
+					list($ip, $bits) = explode('/', $new_addr);
+					$if = config_get_path("interfaces/{$t['if_key']}", array());
+					if (is_array($if) && $if) {
+						$if['ipaddr'] = $ip;
+						$if['subnet'] = $bits;
+						$plan['paths']["interfaces/{$t['if_key']}"] = $if;
+						$plan['reload']['if'][] = $t['if_key'];
+						$ch('interface', 'update', (string)($if['descr'] ?? $t['if_key']), vcm_t('address %s', $new_addr));
+					}
+					foreach ($gws as $gi => $g) {
+						if (is_array($g) && ($g['name'] ?? '') === $t['gw_name']) {
+							$gws[$gi]['gateway'] = $ip;
+							$gw_changed = true;
+							$ch('gateway', 'update', $t['gw_name'], vcm_t('address %s', $ip));
+						}
+					}
+					$t['wg_address'] = $new_addr;
+				}
+				$plan['tunnels'][] = $t;
 			}
 		}
 	}
@@ -100,6 +146,9 @@ function vcm_creds_plan($eid, $in, $extra = array()) {
 	}
 	if ($wg_changed) {
 		$plan['paths']['installedpackages/wireguard/tunnels/item'] = $wgt;
+	}
+	if ($gw_changed) {
+		$plan['paths']['gateways/gateway_item'] = $gws;
 	}
 	$row = $e;
 	foreach (vcm_entry_defaults() as $k => $v) {
@@ -112,6 +161,9 @@ function vcm_creds_plan($eid, $in, $extra = array()) {
 	if ($new_key !== '') {
 		$row['wg_privkey'] = $new_key;
 	}
+	if ($new_addr !== '') {
+		$row['wg_address'] = $new_addr;
+	}
 	$plan['entry'] = $row;
 	$what = array();
 	if ($ovpn_new) {
@@ -119,6 +171,9 @@ function vcm_creds_plan($eid, $in, $extra = array()) {
 	}
 	if ($new_key !== '') {
 		$what[] = vcm_t('shared WireGuard key');
+	}
+	if ($new_addr !== '') {
+		$what[] = vcm_t('address %s', $new_addr);
 	}
 	if ($what) {
 		$ch('entry', 'update', vcm_entry_name($e), implode(', ', $what));

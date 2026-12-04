@@ -22,6 +22,9 @@ function vcm_post($k) {
 	return is_string($_POST[$k] ?? null) ? trim($_POST[$k]) : '';
 }
 
+/* stashed credentials of abandoned confirmations go after 24 h */
+vcm_batch_cleanup();
+
 $input_errors = array();
 $message = '';
 $act = is_string($_GET['act'] ?? null) ? $_GET['act'] : '';
@@ -47,9 +50,11 @@ if (isset($_POST['save_provider'])) {
 	}
 } elseif (isset($_POST['save_entry'])) {
 	$e = array('id' => vcm_post('id'), 'provider' => vcm_post('provider'));
-	foreach (array('suffix', 'ovpn_user', 'ovpn_pass', 'key_validity_days', 'expiry_date', 'warn_mode', 'warn_days') as $k) {
+	foreach (array('suffix', 'ovpn_user', 'key_validity_days', 'expiry_date', 'warn_mode', 'warn_days') as $k) {
 		$e[$k] = vcm_post($k);
 	}
+	/* not trimmed: a password may begin or end with a space */
+	$e['ovpn_pass'] = is_string($_POST['ovpn_pass'] ?? null) ? $_POST['ovpn_pass'] : '';
 	$check = $e;
 	if ($e['id'] !== '' && ($old = vcm_entry($e['id'])) !== null) {
 		$check = array_merge($old, $e);
@@ -57,7 +62,8 @@ if (isset($_POST['save_provider'])) {
 	$input_errors = vcm_entry_validate($check);
 	/* new credentials for existing tunnels are written only after a confirmation;
 	   the secrets wait in a stash file, never in the page */
-	$in = array('ovpn_user' => $e['ovpn_user'], 'ovpn_pass' => $e['ovpn_pass'], 'wg_privkey' => vcm_post('wg_privkey_new'));
+	$in = array('ovpn_user' => $e['ovpn_user'], 'ovpn_pass' => $e['ovpn_pass'], 'wg_privkey' => vcm_post('wg_privkey_new'),
+		'wg_address' => vcm_post('wg_address_new'));
 	$cp = null;
 	if (!$input_errors && $e['id'] !== '' && ($old = vcm_entry($e['id'])) !== null && vcm_creds_changed($old, $in)) {
 		$cp = vcm_creds_plan($e['id'], $in, $e);
@@ -71,6 +77,7 @@ if (isset($_POST['save_provider'])) {
 	if (!$input_errors) {
 		if ($cp !== null) {
 			$e['wg_privkey'] = $cp['entry']['wg_privkey'];
+			$e['wg_address'] = $cp['entry']['wg_address'];
 		}
 		vcm_entry_save($e);
 		$message = vcm_t('Entry %s saved.', vcm_entry_name($e));
@@ -89,6 +96,9 @@ if (isset($_POST['save_provider'])) {
 		$cp = $input_errors ? null : vcm_creds_plan($st['eid'], $st['in'], $st['extra']);
 		if ($cp !== null && $cp['errors']) {
 			$input_errors = $cp['errors'];
+		} elseif ($cp !== null && $cp['affected'] === 0) {
+			/* e.g. a second click on Execute: everything is written already */
+			$input_errors[] = vcm_t('Nothing to change: the credentials are already in all tunnels.');
 		}
 		if (!$input_errors) {
 			$res = vcm_paths_execute($cp, 'VPN Client Manager: credentials of entry ' . vcm_entry_name($cp['entry']) . ' changed');
@@ -174,7 +184,8 @@ if ($act === 'provider') {
 }
 
 if ($act === 'entry') {
-	$e = $form_data ?? vcm_entry($id);
+	/* after an error the stored shared key decides whether the key fields are shown */
+	$e = ($form_data !== null) ? array_merge(vcm_entry((string)($form_data['id'] ?? '')) ?? array(), $form_data) : vcm_entry($id);
 	if ($e === null) {
 		$e = array_merge(vcm_entry_defaults(), array('provider' => is_string($_GET['provider'] ?? null) ? $_GET['provider'] : ''));
 	}
@@ -191,6 +202,8 @@ if ($act === 'entry') {
 	if ($e['id'] !== '' && $e['wg_privkey'] !== '') {
 		$section->addInput(new Form_Input('wg_privkey_new', vcm_t('New shared WireGuard key'), 'password', ''))
 			->setHelp(vcm_t('The WireGuard tunnels of this entry share one private key (public key %s…). A new private key is written into all of them after a confirmation. Empty = keep.', vcm_wg_fingerprint($e['wg_privkey'])));
+		$section->addInput(new Form_Input('wg_address_new', vcm_t('New tunnel address'), 'text', ''))
+			->setHelp(vcm_t('Only if the provider gave the new key another address (e.g. Mullvad), as in the Address line of the new file. Now: %s. Empty = keep.', $e['wg_address']));
 	}
 	$section->addInput(new Form_Input('key_validity_days', vcm_t('Key validity (days)'), 'number', $e['key_validity_days']))
 		->setHelp($known && $known['key_validity_days'] !== null
