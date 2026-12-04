@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.4 – 2026-12-04
+
+- Overview, "Monitor IP": the new monitor IP is chosen from a drop-down list
+  of the free pool IPs (with their description); another IP can still be
+  typed next to it and wins over the choice.
+
 ## 0.7.3 – 2026-12-04
 
 - Protection checks: a firewall rule of the ShaperClassGen package (limiters

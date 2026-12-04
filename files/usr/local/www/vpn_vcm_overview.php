@@ -95,8 +95,11 @@ if (isset($_POST['act']) || isset($_POST['bulk'])) {
 } elseif ($monitor_ids && isset($_POST['execute_monitor'])) {
 	$assign = array();
 	foreach ($monitor_ids as $id) {
+		/* a typed IP wins over the choice from the pool list */
 		$v = $_POST['mon'][$id] ?? '';
-		$assign[$id] = is_string($v) ? trim($v) : '';
+		$o = $_POST['mon_other'][$id] ?? '';
+		$o = is_string($o) ? trim($o) : '';
+		$assign[$id] = ($o !== '') ? $o : (is_string($v) ? trim($v) : '');
 	}
 	$plan = vcm_monitor_plan($assign);
 	if ($plan['errors']) {
@@ -170,11 +173,23 @@ if ($job_running) {
 if ($monitor_ids) {
 	/* show the IPs that will be set: typed ones after a refusal, else distinct free pool IPs */
 	$free = vcm_pool_free();
+	$descr = array();
+	foreach (vcm_pool() as $r) {
+		$descr[$r['ip']] = $r['descr'];
+	}
 	$prefill = array();
+	$other = array();
 	foreach ($monitor_ids as $id) {
 		$typed = $_POST['mon'][$id] ?? null;
+		$typed_other = $_POST['mon_other'][$id] ?? '';
+		$other[$id] = is_string($typed_other) ? trim($typed_other) : '';
 		if (is_string($typed)) {
 			$prefill[$id] = trim($typed);
+			/* a typed value that is not a free pool IP goes back into the other-IP field */
+			if ($prefill[$id] !== '' && !in_array($prefill[$id], $free, true)) {
+				$other[$id] = ($other[$id] !== '') ? $other[$id] : $prefill[$id];
+				$prefill[$id] = '';
+			}
 		} else {
 			$next = vcm_pool_free(array_values($prefill));
 			$prefill[$id] = $next[0] ?? '';
@@ -194,12 +209,20 @@ if ($monitor_ids) {
 				<tr>
 					<td><?=$h($t['gw_name'])?></td>
 					<td><?=($cur !== '') ? $h($cur) : '<span class="label label-warning">' . vcm_t('not monitored') . '</span>'?></td>
-					<td><input class="form-control input-sm" style="max-width: 14em" name="mon[<?=$h($id)?>]" value="<?=$h($prefill[$id])?>" placeholder="<?=$h(vcm_t('next free pool IP'))?>"></td>
+					<td>
+						<select class="form-control input-sm" style="max-width: 24em; display: inline-block" name="mon[<?=$h($id)?>]">
+							<option value=""<?=($prefill[$id] === '') ? ' selected' : ''?>><?=$h(vcm_t('next free pool IP'))?></option>
+<?php foreach ($free as $ip): ?>
+							<option value="<?=$h($ip)?>"<?=($prefill[$id] === $ip) ? ' selected' : ''?>><?=$h($ip . (($descr[$ip] ?? '') !== '' ? ' – ' . $descr[$ip] : ''))?></option>
+<?php endforeach; ?>
+						</select>
+						<input class="form-control input-sm" style="max-width: 12em; display: inline-block" name="mon_other[<?=$h($id)?>]" value="<?=$h($other[$id])?>" placeholder="<?=$h(vcm_t('or another IP'))?>">
+					</td>
 				</tr>
 <?php endforeach; ?>
 			</tbody>
 		</table>
-		<p class="help-block"><?=$h(vcm_t('Leave empty to take the next free IP of the monitoring pool (%d free).', count($free)))?>
+		<p class="help-block"><?=$h(vcm_t('Choose a free IP of the monitoring pool (%d free) or type another IP; a typed IP wins.', count($free)))?>
 			<?=vcm_t('pfSense routes the monitor IP through this gateway.')?></p>
 	</div>
 </div>

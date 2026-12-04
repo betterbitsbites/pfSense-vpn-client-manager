@@ -9,6 +9,6 @@ $cfg = $GLOBALS['config'];
 $a = 't1';
 $b = 't2';
 $o = render_page('vpn_vcm_overview.php', array(), array('monitor' => "$a,$b"), $cfg);
-check(!preg_match($bad, $o) && strpos($o, "name=\"mon[$a]\" value=\"9.9.9.4\"") !== false && strpos($o, "name=\"mon[$b]\" value=\"9.9.9.5\"") !== false, 'I7: distinct free IPs pre-filled');
+check(!preg_match($bad, $o) && preg_match("/name=\"mon\\[$a\\]\"[^>]*>.*?<option value=\"9\\.9\\.9\\.4\" selected/s", $o) === 1 && preg_match("/name=\"mon\\[$b\\]\"[^>]*>.*?<option value=\"9\\.9\\.9\\.5\" selected/s", $o) === 1, 'I7: distinct free IPs pre-selected');
 $o = render_page('vpn_vcm_overview.php', array('execute_monitor' => '1', 'mon' => array($a => 'x', $b => '9.9.9.5')), array('monitor' => "$a,$b"), $cfg);
-check(strpos($o, 'WRITE_CONFIG') === false && strpos($o, "name=\"mon[$a]\" value=\"x\"") !== false, 'I7: typed values kept after refusal');
+check(strpos($o, 'WRITE_CONFIG') === false && strpos($o, "name=\"mon_other[$a]\" value=\"x\"") !== false, 'I7: typed values kept after refusal');
