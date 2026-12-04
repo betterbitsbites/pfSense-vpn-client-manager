@@ -101,3 +101,14 @@ Tabelle: IP, Beschreibung, Quelle, Belegung (Gateway, Tunnel des Pakets oder „
 ### Task 6: Version 0.5.0, Doku, Test auf der Box
 
 CHANGELOG, READMEs (Reiter, Cron), CLAUDE.md-Dateitabelle (`pool.inc`, `cron.php`, `vpn_vcm_pool.php`), Roadmap ✓, Prüfliste für die Box: IPs von Hand mit Ping, Liste abrufen (z. B. eigene Datei auf GitHub), `crontab -l | grep vcm`, Import mit Pool, Pool erschöpft, Zuweisen in der Übersicht, dpinger-Status danach, Löschen gesperrt bei Regel auf die Monitor-IP.
+
+## Prüfliste auf der Box (0.5.0)
+
+- [ ] Reiter *Monitoring-Pool*: bestehende Monitor-IPs aller Gateways erscheinen unter „außerhalb des Pools“ bzw. als „belegt“.
+- [ ] IPs von Hand hinzufügen: antwortende werden übernommen, stumme nur mit „Auch ohne Antwort übernehmen“; Warnung bei einem DNS-Server des Systems.
+- [ ] Liste hinzufügen (eigene Textdatei, z. B. raw-URL auf GitHub), „Jetzt abrufen“: Bericht stimmt; IP aus der Datei entfernen, erneut abrufen → „nicht mehr in der Quelle“.
+- [ ] Update-Intervall auf täglich: `crontab -l | grep vpnclientmanager` zeigt `17 3 * * *`; auf „Aus“ → Eintrag weg.
+- [ ] Import mit Pool: neue Server bekommen freie Pool-IPs; Pool zu klein → Frage „stoppen / ohne Monitoring anlegen“.
+- [ ] Übersicht „Monitor-IP“ für einen unüberwachten Tunnel: Gateway zeigt danach Latenz/Verlust (dpinger), Status „online“.
+- [ ] Firewall-Regel mit der Monitor-IP als Ziel anlegen: Deaktivieren/Löschen des Tunnels gesperrt, Grund genannt; Wechsel der Monitor-IP abgelehnt.
+- [ ] Paket entfernen: Cron-Eintrag ist weg.

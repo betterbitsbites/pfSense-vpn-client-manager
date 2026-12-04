@@ -6,12 +6,31 @@ Tunnel, Interface, Gateway (mit Monitor-IP) und Outbound-NAT, inklusive
 sauberem Entfernen. English: [README.md](README.md). Konzept:
 [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Stand: Version 0.4.0 (Phase 4 von 8).** Das Paket importiert
-> Anbieter-Dateien, legt die Tunnel nach einer Bestätigung an und verwaltet
-> sie in einer Übersicht. Der Monitoring-Pool folgt in der nächsten Phase
+> **Stand: Version 0.5.0 (Phase 5 von 8).** Das Paket importiert
+> Anbieter-Dateien, legt die Tunnel nach einer Bestätigung an, verwaltet sie
+> in einer Übersicht und vergibt Monitor-IPs aus einem Pool. Die Erkennung
+> von Änderungen von Hand folgt in der nächsten Phase
 > ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## Was 0.4.0 enthält
+## Was 0.5.0 enthält
+
+- **Monitoring-Pool** (Reiter *Monitoring-Pool*): Monitor-IPs für die
+  Gateways. Jede IP zeigt, welches Gateway sie benutzt, ermittelt aus *allen*
+  Gateways (auch solchen, die nicht vom Paket stammen); Monitor-IPs von
+  Gateways außerhalb des Pools werden aufgelistet und nie vergeben. IPs kommen
+  von Hand hinzu (vorher per Ping geprüft, Warnung bei DNS-Servern und
+  eigenen Adressen) oder aus Online-Textlisten (eine IPv4 pro Zeile,
+  `#`-Kommentare), sofort abgerufen oder per Cron nach dem Update-Intervall
+  aus den Einstellungen (03:17 täglich, sonntags oder am 1.). Listen ergänzen
+  und markieren nur: Nicht mehr gelistete IPs werden als „nicht mehr in der
+  Quelle“ markiert, IPs, die ein Gateway benutzt, werden nie entfernt.
+- **Import** vergibt freie Pool-IPs an neue Server; reicht der Pool nicht,
+  fragt die Vorschau: stoppen oder den Rest ohne Monitoring anlegen.
+- **Übersicht:** „Monitor-IP“ weist einem oder mehreren Tunneln eine
+  Monitor-IP zu oder wechselt sie (leer = nächste freie Pool-IP). Ein Tunnel,
+  dessen Monitor-IP in einer Firewall-Regel oder Portweiterleitung steckt
+  (direkt oder über einen Alias), kann nicht deaktiviert oder gelöscht und
+  seine Monitor-IP nicht gewechselt werden.
 
 - **Übersicht** (Reiter *Übersicht*): alle verwalteten Tunnel nach Eintrag,
   Typ und Standort gruppiert, mit Tunnelstatus (WireGuard: letzter

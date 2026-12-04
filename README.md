@@ -6,12 +6,29 @@ imported server it creates the tunnel, interface, gateway (with monitor IP) and
 outbound NAT rules, and it removes them cleanly again.
 German: [README.de.md](README.de.md). Concept: [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Status: version 0.4.0 (phase 4 of 8).** The package imports provider
-> files, creates the tunnels after a confirmation and manages them in an
-> overview. The monitoring pool follows in the next phase
+> **Status: version 0.5.0 (phase 5 of 8).** The package imports provider
+> files, creates the tunnels after a confirmation, manages them in an
+> overview and hands out monitor IPs from a pool. Detection of manual changes
+> follows in the next phase
 > ([roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## What is there in 0.4.0
+## What is there in 0.5.0
+
+- **Monitoring pool** (tab *Monitoring pool*): monitor IPs for the gateways.
+  Each IP shows which gateway uses it, taken from *all* gateways (also those
+  not made by this package); monitor IPs of gateways outside the pool are
+  listed and never handed out. IPs are added by hand (checked by ping first,
+  warning for DNS servers and own addresses) or from online text lists (one
+  IPv4 per line, `#` comments), fetched now or by cron after the update
+  interval in the settings (03:17 daily, Sundays or on the 1st). Lists only
+  add and mark: IPs no longer listed are marked "no longer in the source",
+  IPs a gateway uses are never removed.
+- **Import** hands out free pool IPs to new servers; when the pool is too
+  small the preview asks: stop, or create the rest without monitoring.
+- **Overview:** "Monitor IP" assigns or changes the monitor IP of one or
+  several tunnels (empty = next free pool IP). A tunnel whose monitor IP is
+  used in a firewall rule or port forward (directly or through an alias)
+  cannot be deactivated or deleted, and its monitor IP cannot be changed.
 
 - **Overview** (tab *Overview*): all managed tunnels grouped by entry, type
   and location with tunnel state (WireGuard: last handshake), gateway state,

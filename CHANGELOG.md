@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.0 – 2026-12-04
+
+- New tab *Monitoring pool*: monitor IPs with their use by all gateways,
+  added by hand after a ping check (warnings for DNS servers and own interface
+  addresses), removed only while no gateway uses them, checked by ping on
+  demand. Monitor IPs of gateways outside the pool are listed.
+- Online lists (plain text, one IPv4 per line, `#` comments) fetched now or
+  by cron after the update interval (03:17; daily, Sundays or on the 1st).
+  New IPs are added, IPs no longer listed are only marked; a list without any
+  valid IP (e.g. an error page) changes nothing. Removing a list keeps its IPs.
+- Import: new servers get free pool IPs; if the pool is too small the preview
+  asks to stop or to create the rest without monitoring. Updates keep their
+  monitor IP.
+- Overview: "Monitor IP" assigns or changes monitor IPs (empty = next free
+  pool IP), with a confirmation of the gateway change.
+- Protection: a tunnel whose monitor IP is used in a firewall rule or port
+  forward (directly or through a host/network alias) cannot be deactivated or
+  deleted, and its monitor IP cannot be changed.
+- Uninstalling removes the cron job.
+
 ## 0.4.4 – 2026-12-04
 
 - OpenVPN: after creating or activating, every switched-on client that is not
