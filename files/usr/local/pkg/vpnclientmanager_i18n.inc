@@ -42,6 +42,7 @@ function vcm_tabs($active) {
 		$tabs[] = array($t[0], $k === $active, $t[1]);
 	}
 	display_top_tabs($tabs);
+	print('<p class="text-right" style="margin: -0.5em 0 0.5em;"><small>VPN Client Manager ' . htmlspecialchars(VCM_VERSION) . '</small></p>');
 }
 
 function vcm_dict_de() {

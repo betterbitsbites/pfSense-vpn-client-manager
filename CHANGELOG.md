@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.4 – 2026-12-04
+
+- OpenVPN: after creating or activating, every switched-on client that is not
+  running is started the way "Restart" does it. On the box, newly imported
+  clients stayed down until they were started by hand.
+- The package version is shown below the tabs on every page.
+
 ## 0.4.3 – 2026-12-04
 
 - Overview readable in the dark theme: states as labels instead of coloured

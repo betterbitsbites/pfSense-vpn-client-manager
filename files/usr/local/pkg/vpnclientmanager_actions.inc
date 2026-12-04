@@ -68,6 +68,29 @@ function vcm_paths_execute($plan, $msg) {
 	vcm_reload_step($err, 'system_routing_configure');
 	vcm_reload_step($err, 'filter_configure');
 	vcm_reload_step($err, 'services_unbound_configure', false);
+
+	/* safety net: on the box a newly created client was sometimes not running
+	   after openvpn_resync, while "Restart" (openvpn_restart_by_vpnid) worked;
+	   start every switched-on client that does not run now the same way */
+	$want = array();
+	foreach ($rl['ovpn'] as $c) {
+		if (is_array($c) && !isset($c['disable']) && ($c['vpnid'] ?? '') !== '') {
+			$want[(string)$c['vpnid']] = true;
+		}
+	}
+	if ($want) {
+		$running = array();
+		foreach ((array)vcm_call('openvpn_get_active_clients') as $a) {
+			if (trim((string)($a['state'] ?? '')) !== '') {
+				$running[(string)($a['vpnid'] ?? '')] = true;
+			}
+		}
+		foreach (array_keys($want) as $id) {
+			if (!isset($running[(string)$id])) {
+				vcm_reload_step($err, 'openvpn_restart_by_vpnid', 'client', (string)$id);
+			}
+		}
+	}
 	return array('ok' => true, 'reload_errors' => $err);
 }
 
