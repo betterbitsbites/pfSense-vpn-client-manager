@@ -459,6 +459,9 @@ function vcm_entry_set_fields($id, $fields) {
 /* Runs one reload step; an exception or missing function becomes a reload error */
 function vcm_reload_step(&$errors, $fn, ...$args) {
 	$before = count($GLOBALS['vcm_call_log'] ?? array());
+	if (function_exists('vcm_job_step')) {
+		vcm_job_step($fn, $args);
+	}
 	$t0 = microtime(true);
 	try {
 		vcm_call($fn, ...$args);

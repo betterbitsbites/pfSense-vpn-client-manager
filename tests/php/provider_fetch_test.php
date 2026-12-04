@@ -42,11 +42,11 @@ putenv('HTTP_FAIL_pvjson');
 // cron also for provider values alone
 $GLOBALS['vcm_call_log'] = array();
 vcm_pool_cron_sync(false);
-$c = json_decode(substr(end($GLOBALS['vcm_call_log']), strlen('install_cron_job('), -1), true);
+$c = json_decode(substr(vcm_test_last_cron(), strlen('install_cron_job('), -1), true);
 check($c[1] === true, 'cron on with only a provider values URL');
 config_set_path('installedpackages/vpnclientmanager/settings/provider_values_url', '');
 vcm_pool_cron_sync(false);
-$c = json_decode(substr(end($GLOBALS['vcm_call_log']), strlen('install_cron_job('), -1), true);
+$c = json_decode(substr(vcm_test_last_cron(), strlen('install_cron_job('), -1), true);
 check($c[1] === false, 'cron off without URL and lists');
 ob_end_clean();
 

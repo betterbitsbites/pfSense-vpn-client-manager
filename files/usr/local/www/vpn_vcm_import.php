@@ -108,7 +108,8 @@ $job = is_string($_GET['job'] ?? null) ? vcm_job_load($_GET['job']) : null;
 if ($job !== null) {
 	if (empty($job['done'])) {
 		print('<meta http-equiv="refresh" content="3">');
-		print_info_box($h(vcm_t('The changes are being applied.') . ' ' . vcm_t('This page reloads until they are done.')), 'info', false);
+		print_info_box($h(vcm_t('The changes are being applied.') . ' ' . vcm_t('This page reloads until they are done.') .
+			(isset($job['step']) ? ' ' . vcm_t('Running: %1$s (for %2$d s)', $job['step'], time() - (int)$job['step_since']) : '')), 'info', false);
 	} else {
 		foreach ($job['messages'] as $m) {
 			print_info_box($h($m[1]), $m[0], false);

@@ -85,3 +85,9 @@ function vcm_test_two_tunnels($files = array('de-fra.conf', 'us_nyc.ovpn'), $mon
 	$GLOBALS['vcm_call_log'] = array();
 	return $res;
 }
+
+/* last install_cron_job entry of the call log */
+function vcm_test_last_cron() {
+	$c = array_values(preg_grep('/^install_cron_job/', $GLOBALS['vcm_call_log'] ?? array()));
+	return $c ? $c[count($c) - 1] : '';
+}

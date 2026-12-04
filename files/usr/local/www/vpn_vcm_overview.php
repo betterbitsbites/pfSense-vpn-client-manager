@@ -146,7 +146,8 @@ if (is_string($_GET['job'] ?? null) && ($j = vcm_job_load($_GET['job'])) !== nul
 		vcm_job_delete($_GET['job']);
 	} elseif (($j['created'] ?? 0) > time() - 900) {
 		$job_running = true;
-		$messages[] = array('info', vcm_t('The changes are being applied.') . ' ' . vcm_t('This page reloads until they are done.'));
+		$messages[] = array('info', vcm_t('The changes are being applied.') . ' ' . vcm_t('This page reloads until they are done.') .
+			(isset($j['step']) ? ' ' . vcm_t('Running: %1$s (for %2$d s)', $j['step'], time() - (int)$j['step_since']) : ''));
 	}
 }
 
@@ -157,6 +158,11 @@ if ($job_running) {
 vcm_tabs('overview');
 foreach ($messages as $m) {
 	print_info_box($h($m[1]), $m[0], false);
+}
+/* while a job runs, no status of the tunnels: reading it may wait for the running step */
+if ($job_running) {
+	include('foot.inc');
+	exit;
 }
 
 /* ---------- monitor IPs ---------- */

@@ -62,6 +62,7 @@ function config_del_path($p) {
 function write_config($m = '') {
 	global $config;
 	echo "WRITE_CONFIG: $m\n";
+	$GLOBALS['vcm_call_log'][] = 'write_config';
 	if (getenv('CFG_OUT')) {
 		file_put_contents(getenv('CFG_OUT'), json_encode($config));
 	}

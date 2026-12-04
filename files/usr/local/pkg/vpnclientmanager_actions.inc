@@ -28,12 +28,12 @@ function vcm_paths_execute($plan, $msg) {
 	$rl = array_merge(array('wg' => array(), 'wg_down' => array(), 'ovpn' => array(), 'ovpn_delete' => array(),
 		'if' => array(), 'if_down' => array()), $plan['reload'] ?? array());
 	$err = array();
-	/* take down what goes away or is switched off, while its config still exists */
+	/* interfaces to take down, with their config from before: they are taken
+	   down after the save (on a box one of these steps hung before the save
+	   and left the tunnels configured but down) */
+	$oldif = array();
 	foreach ($rl['if_down'] as $ifk) {
-		vcm_reload_step($err, 'interface_bring_down', $ifk, true);
-	}
-	foreach ($rl['ovpn_delete'] as $c) {
-		vcm_reload_step($err, 'openvpn_delete', 'client', $c);
+		$oldif[$ifk] = config_get_path("interfaces/{$ifk}", array());
 	}
 	$pre = vcm_soll_snapshot_all();
 	foreach ($plan['paths'] ?? array() as $path => $value) {
@@ -58,6 +58,14 @@ function vcm_paths_execute($plan, $msg) {
 		($plan['before_write'])();
 	}
 	write_config($msg);
+
+	/* take down what went away or was switched off */
+	foreach ($rl['if_down'] as $ifk) {
+		vcm_reload_step($err, 'interface_bring_down', $ifk, true, $oldif[$ifk]);
+	}
+	foreach ($rl['ovpn_delete'] as $c) {
+		vcm_reload_step($err, 'openvpn_delete', 'client', $c);
+	}
 
 	$wg = array_values(array_unique(array_merge($rl['wg'], $rl['wg_down'])));
 	if ($wg) {
@@ -765,14 +773,33 @@ function vcm_job_write($tok, $data) {
 	rename(vcm_job_path($tok) . '.tmp', vcm_job_path($tok));
 }
 
+/* starts a job; reload steps of this run show up in it (vcm_job_step) */
 function vcm_job_start() {
 	$tok = bin2hex(random_bytes(8));
 	vcm_job_write($tok, array('created' => time(), 'done' => false, 'messages' => array()));
+	$GLOBALS['vcm_job'] = $tok;
 	return $tok;
 }
 
 function vcm_job_finish($tok, $messages, $extra = array()) {
 	vcm_job_write($tok, array_merge($extra, array('created' => time(), 'done' => true, 'messages' => $messages)));
+	$GLOBALS['vcm_job'] = null;
+}
+
+/* the running step of the current job, shown while it waits (only names and
+   plain values: client arrays hold passwords and keys) */
+function vcm_job_step($fn, $args) {
+	$tok = $GLOBALS['vcm_job'] ?? null;
+	if (!is_string($tok) || ($j = vcm_job_load($tok)) === null || !empty($j['done'])) {
+		return;
+	}
+	$a = array();
+	foreach ($args as $x) {
+		$a[] = is_scalar($x) ? var_export($x, true) : '…';
+	}
+	$j['step'] = $fn . '(' . implode(', ', $a) . ')';
+	$j['step_since'] = time();
+	vcm_job_write($tok, $j);
 }
 
 function vcm_job_load($tok) {

@@ -458,6 +458,7 @@ function vcm_dict_de() {
 		'Routing' => 'Routing',
 		'Routing through the tunnel is set by your policy rules.' => 'Das Routing über den Tunnel bestimmen deine Policy-Regeln.',
 		'Rule %d: invalid choice.' => 'Regel %d: ungültige Auswahl.',
+		'Running: %1$s (for %2$d s)' => 'Läuft: %1$s (seit %2$d s)',
 		'Same for all tunnels' => 'Für alle Tunnel gleich',
 		'Save' => 'Speichern',
 		'Select all' => 'Alle auswählen',

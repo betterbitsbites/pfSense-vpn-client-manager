@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.2 – 2026-12-04
+
+- Fix: deleting tunnels hung on a box in a take-down step before the save,
+  so nothing was deleted. The configuration is now saved first; interfaces
+  are taken down afterwards with their old configuration, OpenVPN clients
+  removed afterwards. Even if a step hangs, the tunnels are gone from the
+  configuration (a reboot finishes the rest).
+- While changes are applied, the page shows the running step and how long
+  it runs (e.g. `interface_bring_down('opt22', true, …) (for 40 s)`) and no
+  tunnel status, which could wait for that step.
+
 ## 0.7.1 – 2026-12-04
 
 - Fix: activating, deactivating or deleting several tunnels, and creating
