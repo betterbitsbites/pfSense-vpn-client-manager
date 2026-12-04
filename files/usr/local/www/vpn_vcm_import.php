@@ -287,7 +287,9 @@ if ($mrows):
 					<td><?=$h(vcm_soll_show($part, $x[0], $x[1]))?></td>
 					<td><?=$h(vcm_soll_show($part, $x[0], $x[2], true, $x[1]))?></td>
 					<td>
-<?php if ($n === 0): ?>
+<?php if ($n === 0 && $x[0] === '*'): ?>
+						<?=vcm_t('is created again')?>
+<?php elseif ($n === 0): ?>
 						<label class="radio-inline"><input type="radio" name="keep[<?=$i?>][<?=$h($part)?>]" value="keep"<?=!empty($r['keep'][$part]) ? ' checked' : ''?>> <?=vcm_t('keep manual version')?></label>
 						<label class="radio-inline"><input type="radio" name="keep[<?=$i?>][<?=$h($part)?>]" value="schema"<?=empty($r['keep'][$part]) ? ' checked' : ''?>> <?=vcm_t('create by the scheme')?></label>
 <?php endif; ?>

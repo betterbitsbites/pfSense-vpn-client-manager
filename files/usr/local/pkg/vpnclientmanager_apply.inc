@@ -203,7 +203,8 @@ function vcm_batch_plan($b) {
 			return array_column($manual[$part] ?? array(), 0);
 		};
 		$keep = function ($part) use ($manual, $r) {
-			return isset($manual[$part]) && ($r['keep'][$part] ?? true);
+			/* a missing object is created again; there is nothing to keep */
+			return isset($manual[$part]) && ($manual[$part][0][0] ?? '') !== '*' && ($r['keep'][$part] ?? true);
 		};
 		$soll = array();
 
@@ -335,6 +336,8 @@ function vcm_batch_plan($b) {
 			}
 			$nat = array_values($nat);
 			$old_vlans = array();
+			$touched['nat'] = true;
+			$ch('nat_rule', 'remove', $if_name, vcm_t('own rules, created again by the scheme'));
 		}
 		foreach (array_diff($old_vlans, $vlans) as $v) {
 			foreach ($nat as $k => $rule) {
@@ -380,9 +383,11 @@ function vcm_batch_plan($b) {
 		$plan['soll'][$t['id']] = $soll;
 		$kinds = array('tunnel' => $wg ? 'wg_tunnel' : 'ovpn_client', 'peer' => 'wg_peer', 'interface' => 'interface', 'gateway' => 'gateway', 'nat' => 'nat_rule');
 		foreach ($manual as $part => $d) {
-			$list = implode(', ', array_map(function ($x) {
-				return ($x[0] === '*') ? vcm_t('missing') : $x[0];
-			}, $d));
+			if (($d[0][0] ?? '') === '*') {
+				$ch($kinds[$part] ?? $part, 'new', $label, vcm_t('was missing, created again'));
+				continue;
+			}
+			$list = implode(', ', array_column($d, 0));
 			$ch($kinds[$part] ?? $part, $keep($part) ? 'keep' : 'update', $label,
 				$keep($part) ? vcm_t('manual version kept: %s', $list) : vcm_t('back to the scheme: %s', $list));
 		}

@@ -814,8 +814,10 @@ function vcm_batch_derive($b) {
 		$t = (($r['dup_action'] ?? '') === 'update' && ($r['dup_tunnel'] ?? '') !== '') ? vcm_tunnel($r['dup_tunnel']) : null;
 		$manual = $t ? vcm_soll_diff($t) : array();
 		$keep = array();
-		foreach (array_keys($manual) as $part) {
-			$keep[$part] = (bool)($r['keep'][$part] ?? true);
+		foreach ($manual as $part => $d) {
+			if (($d[0][0] ?? '') !== '*') {
+				$keep[$part] = (bool)($r['keep'][$part] ?? true);
+			}
 		}
 		$b['rows'][$i]['manual'] = $manual;
 		$b['rows'][$i]['keep'] = $keep;

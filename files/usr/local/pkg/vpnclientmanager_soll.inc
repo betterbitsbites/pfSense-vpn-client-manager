@@ -13,7 +13,7 @@
 /* Fields that only count as there / not there */
 function vcm_soll_flags() {
 	return array('enable', 'disabled', 'disable', 'monitor_disable', 'force_down', 'action_disable', 'nonlocalgateway',
-		'dpinger_dont_add_static_route', 'staticnatport', 'nonat');
+		'dpinger_dont_add_static_route', 'staticnatport', 'nonat', 'remote_cert_tls');
 }
 
 /* Fields compared only as a hash */
@@ -59,12 +59,47 @@ function vcm_soll_value($o, $f) {
 	}
 	$v = (string)$v;
 	if ($f === 'custom_options') {
-		return implode("\n", array_values(array_filter(array_map('trim', preg_split('/[;\r\n]+/', $v)), 'strlen')));
+		return vcm_soll_custom_options($v);
+	}
+	if ($f === 'exit_notify' && $v === 'none') {
+		return ''; /* the GUI leaves it out for TCP */
+	}
+	if ($f === 'tls' && $v !== '') {
+		/* the GUI re-encodes the key from a textarea (CRLF): compare the key lines */
+		$d = base64_decode($v, true);
+		if ($d !== false) {
+			$v = implode("\n", array_values(array_filter(array_map('trim', preg_split('/\r?\n|\r/', $d)), 'strlen')));
+		}
 	}
 	if ($v !== '' && in_array($f, vcm_soll_secrets(), true)) {
 		return 'hash:' . substr(hash('sha256', $v), 0, 16);
 	}
 	return $v;
+}
+
+/* Custom options one per line; inline key blocks (<tls-crypt-v2> …) only as a hash */
+function vcm_soll_custom_options($v) {
+	$lines = array_values(array_filter(array_map('trim', preg_split('/[;\r\n]+/', $v)), 'strlen'));
+	$out = array();
+	$blk = null;
+	$buf = array();
+	foreach ($lines as $l) {
+		if ($blk === null && preg_match('/^<(tls-crypt-v2|tls-crypt|tls-auth|secret|key|cert|ca|pkcs12)>$/i', $l, $m)) {
+			$blk = strtolower($m[1]);
+			$buf = array();
+		} elseif ($blk !== null && strtolower($l) === "</{$blk}>") {
+			$out[] = "<{$blk}>hash:" . substr(hash('sha256', implode("\n", $buf)), 0, 16) . "</{$blk}>";
+			$blk = null;
+		} elseif ($blk !== null) {
+			$buf[] = $l;
+		} else {
+			$out[] = $l;
+		}
+	}
+	if ($blk !== null) {
+		$out[] = "<{$blk}>hash:" . substr(hash('sha256', implode("\n", $buf)), 0, 16);
+	}
+	return implode("\n", $out);
 }
 
 /* Normalized own NAT rule */
@@ -279,6 +314,12 @@ function vcm_soll_baseline() {
 	return $n;
 }
 
+/* On/off fields: the package switches them (actions), an update keeps the current state */
+function vcm_soll_state() {
+	return array('wg_tunnel' => array(), 'peer' => array('enabled'), 'ovpn_client' => array('disable'),
+		'interface' => array('enable'), 'gateway' => array('disabled'));
+}
+
 /* Fields the builders set or leave out on purpose (absent in a built object = not there) */
 function vcm_soll_owned() {
 	return array(
@@ -301,7 +342,30 @@ function vcm_soll_merge($kind, $S, $O, $sp, $manual, $keep) {
 	$owned = vcm_soll_owned()[$kind];
 	$W = is_array($O) ? $O : array();
 	$soll = array();
+	$restore = function ($f, $v) use (&$W) {
+		if ($v === null) {
+			unset($W[$f]);
+		} elseif (in_array($f, vcm_soll_flags(), true)) {
+			$W[$f] = '';
+		} elseif (strpos((string)$v, 'hash:') !== 0) {
+			$W[$f] = $v;
+		}
+	};
 	foreach ($fields as $f) {
+		/* on/off: the builder takes the current state; a manual switch stays marked */
+		if (in_array($f, vcm_soll_state()[$kind], true)) {
+			$soll[$f] = (is_array($sp) && array_key_exists($f, $sp)) ? $sp[$f] : vcm_soll_value($S, $f);
+			if (in_array($f, $manual, true)) {
+				if (!$keep) {
+					$restore($f, $soll[$f]);
+				}
+			} elseif (array_key_exists($f, $S)) {
+				$W[$f] = $S[$f];
+			} else {
+				unset($W[$f]);
+			}
+			continue;
+		}
 		$own = array_key_exists($f, $S) || in_array($f, $owned, true);
 		$soll[$f] = $own ? vcm_soll_value($S, $f) :
 			((is_array($sp) && array_key_exists($f, $sp)) ? $sp[$f] : vcm_soll_value($W, $f));
@@ -313,15 +377,7 @@ function vcm_soll_merge($kind, $S, $O, $sp, $manual, $keep) {
 		} elseif ($own) {
 			unset($W[$f]);
 		} elseif (in_array($f, $manual, true)) {
-			/* back to the stored target state */
-			$v = $soll[$f];
-			if ($v === null) {
-				unset($W[$f]);
-			} elseif (in_array($f, vcm_soll_flags(), true)) {
-				$W[$f] = '';
-			} elseif (strpos((string)$v, 'hash:') !== 0) {
-				$W[$f] = $v;
-			}
+			$restore($f, $soll[$f]); /* back to the stored target state */
 		}
 	}
 	foreach ($S as $f => $v) {
