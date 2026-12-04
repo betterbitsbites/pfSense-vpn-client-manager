@@ -390,7 +390,7 @@ $badge = function ($cls, $text) use ($h) {
 				}, array_keys($diff), $diff))) . '</small>';
 			}
 			$id = $h($t['id']); ?>
-				<tr<?=$s['enabled'] ? '' : ' class="text-muted"'?>>
+				<tr>
 					<td><input type="checkbox" class="vcm-sel" name="ids[]" value="<?=$id?>"></td>
 					<td><strong><?=$h($t['gw_name'])?></strong><br><small><?=$h($t['descr'] ?? '')?></small><?=$manual?></td>
 					<td><?=$h(trim(($t['city'] ?? '') . (($t['country'] ?? '') !== '' ? ' (' . $t['country'] . ')' : '')))?></td>

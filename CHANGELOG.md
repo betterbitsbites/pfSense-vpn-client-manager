@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 – 2026-12-04
+
+- Overview: deactivated tunnels are no longer shown in grey text; with the
+  mouse over the row (lighter grey background) they were unreadable in the
+  dark theme. The label "deactivated" shows the state.
+
 ## 0.6.0 – 2026-12-04
 
 - Detection of manual changes: every tunnel keeps the target state of its
