@@ -44,6 +44,7 @@ do-install:
 	${INSTALL_DATA} ${FILESDIR}${PREFIX}/www/vpn_vcm_import.php ${STAGEDIR}${PREFIX}/www
 	${INSTALL_DATA} ${FILESDIR}${PREFIX}/www/vpn_vcm_natclean.php ${STAGEDIR}${PREFIX}/www
 	${INSTALL_DATA} ${FILESDIR}${PREFIX}/www/vpn_vcm_overview.php ${STAGEDIR}${PREFIX}/www
+	${INSTALL_DATA} ${FILESDIR}${PREFIX}/www/vpn_vcm_pool.php ${STAGEDIR}${PREFIX}/www
 	${INSTALL_DATA} ${FILESDIR}${PREFIX}/www/vpn_vcm_providers.php ${STAGEDIR}${PREFIX}/www
 	${INSTALL_DATA} ${FILESDIR}${PREFIX}/www/vpn_vcm_settings.php ${STAGEDIR}${PREFIX}/www
 	${INSTALL_DATA} ${FILESDIR}/etc/inc/priv/vpnclientmanager.priv.inc ${STAGEDIR}/etc/inc/priv
