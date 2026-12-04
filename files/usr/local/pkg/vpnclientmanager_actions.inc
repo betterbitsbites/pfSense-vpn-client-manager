@@ -20,6 +20,11 @@
  * Returns array(ok, reload_errors).
  */
 function vcm_paths_execute($plan, $msg) {
+	/* taking down many tunnels can take longer than the web server waits: the
+	   run must reach write_config and the reloads even when the browser has
+	   given up (else the tunnels are down but still configured) */
+	ignore_user_abort(true);
+	set_time_limit(0);
 	$rl = array_merge(array('wg' => array(), 'wg_down' => array(), 'ovpn' => array(), 'ovpn_delete' => array(),
 		'if' => array(), 'if_down' => array()), $plan['reload'] ?? array());
 	$err = array();
