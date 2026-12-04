@@ -5,7 +5,7 @@ require_once(__DIR__ . '/_boot.php');
 $s = vcm_settings();
 check($s === vcm_settings_defaults(), 'defaults on empty config');
 check($s['naming_method'] === 'filename' && $s['update_interval'] === 'weekly' && $s['name_prefix'] === 'VPN', 'default values');
-check($s['gw_template'] === 'GWV4_{T}VPN{LOC}_{SHORT}' && $s['if_template'] === 'I_{T}VPN{LOC}_{SHORT}', 'default templates');
+check($s['gw_template'] === 'GWV4_{T}VPN_{LOC}_{SHORT}' && $s['if_template'] === 'I_{T}VPN_{LOC}_{SHORT}', 'default templates');
 check($s['type_suffix'] === '' && $s['location_codes'] === '' && $s['provider_values_url'] === '', 'default empties');
 
 // settings_partial_merge

@@ -19,9 +19,9 @@ $n = vcm_row_names($row, $wgfile, $entry, $prov, $set);
 check($n['gw_name'] === 'GWV4_WVPN_FRA_PRIV' && $n['if_name'] === 'I_WVPN_FRA_PRIV', 'wg names by schema');
 check($n['descr'] === 'de_fra', 'descr from file name');
 $n = vcm_row_names(array('n' => 1, 'country' => 'DE', 'city_code' => ''), $ovfile, $entry, $prov, $set);
-check($n['gw_name'] === 'GWV4_OVPNDE_PRIV', 'ovpn with country only');
+check($n['gw_name'] === 'GWV4_OVPN_DE_PRIV', 'ovpn with country only');
 $n = vcm_row_names(array('n' => 1, 'country' => '', 'city_code' => ''), $wgfile, $entry, $prov, $set);
-check($n['gw_name'] === 'GWV4_WVPNXX_PRIV', 'unknown location XX');
+check($n['gw_name'] === 'GWV4_WVPN_XX_PRIV', 'unknown location XX');
 $n = vcm_row_names(array('n' => 3, 'country' => 'DE', 'city_code' => 'FRA'), $wgfile, $entry, $prov, array_merge($set, array('naming_method' => 'prefix', 'type_suffix' => 'on')));
 check($n['descr'] === 'VPN_03_WG', 'descr prefix + number + suffix');
 $n = vcm_row_names($row, $wgfile, $entry, $prov, array_merge($set, array('naming_method' => 'endpoint')));
@@ -32,7 +32,7 @@ check($n['descr'] === 'us_nyc_1_example_vpn_test', 'descr from first remote');
 // names_unique_*
 $r = array('include' => true, 'dup_action' => 'update', 'dup_tunnel' => '', 'manual_names' => false, 'errors' => array(),
 	'gw_name' => 'GWV4_WVPN_FRA_PRIV', 'if_name' => 'I_WVPN_FRA_PRIV');
-$u = vcm_rows_make_unique(array($r), array('gw' => array('gwv4_wvpnfra_priv'), 'if' => array()));
+$u = vcm_rows_make_unique(array($r), array('gw' => array('gwv4_wvpn_fra_priv'), 'if' => array()));
 check($u[0]['gw_name'] === 'GWV4_WVPN_FRA_PRIV2' && $u[0]['if_name'] === 'I_WVPN_FRA_PRIV', 'unique against config');
 $u = vcm_rows_make_unique(array($r, $r), array('gw' => array(), 'if' => array()));
 check($u[0]['gw_name'] === 'GWV4_WVPN_FRA_PRIV' && $u[1]['gw_name'] === 'GWV4_WVPN_FRA_PRIV2' && $u[1]['if_name'] === 'I_WVPN_FRA_PRIV2', 'unique in batch');
