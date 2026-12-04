@@ -344,6 +344,7 @@ function vcm_dict_de() {
 		'Not a WireGuard configuration with [Interface] and [Peer].' => 'Keine WireGuard-Konfiguration mit [Interface] und [Peer].',
 		'Not a WireGuard or OpenVPN client configuration.' => 'Keine WireGuard- oder OpenVPN-Client-Konfiguration.',
 		'Not an IPv4 address: %s' => 'Keine IPv4-Adresse: %s',
+		'not detected' => 'nicht erkannt',
 		'not monitored' => 'nicht überwacht',
 		'Not taken over (only known safe options are passed to OpenVPN): %s.' => 'Nicht übernommen (nur bekannte, sichere Optionen werden an OpenVPN weitergegeben): %s.',
 		'Notes' => 'Hinweise',

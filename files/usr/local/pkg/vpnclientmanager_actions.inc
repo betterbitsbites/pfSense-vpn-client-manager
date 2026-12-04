@@ -515,8 +515,10 @@ function vcm_changes_table($changes, $import = false) {
 		'</th><th>' . vcm_t('Name') . '</th><th>' . vcm_t('Details') . '</th></tr></thead><tbody>';
 	foreach ($changes as $c) {
 		$warn = in_array($c['action'], array('remove', 'disable', 'set', 'keep'), true);
-		$o .= '<tr' . ($warn ? ' class="warning"' : '') . '><td>' . $h($kinds[$c['kind']] ?? $c['kind']) . '</td><td>' .
-			$h($actions[$c['action']] ?? $c['action']) . '</td><td>' . $h((string)$c['label']) . '</td><td>' . $h((string)$c['detail']) . '</td></tr>';
+		/* a label, not a coloured row: those are unreadable in the dark theme */
+		$a = $h($actions[$c['action']] ?? $c['action']);
+		$o .= '<tr><td>' . $h($kinds[$c['kind']] ?? $c['kind']) . '</td><td>' .
+			($warn ? '<span class="label label-warning">' . $a . '</span>' : $a) . '</td><td>' . $h((string)$c['label']) . '</td><td>' . $h((string)$c['detail']) . '</td></tr>';
 	}
 	return $o . '</tbody></table>';
 }

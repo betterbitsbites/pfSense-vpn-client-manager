@@ -35,7 +35,8 @@ German: [README.de.md](README.de.md). Concept: [docs/KONZEPT.md](docs/KONZEPT.md
   IPv4 per line, `#` comments), fetched now or by cron after the update
   interval in the settings (03:17 daily, Sundays or on the 1st). Lists only
   add and mark: IPs no longer listed are marked "no longer in the source",
-  IPs a gateway uses are never removed.
+  IPs a gateway uses are never removed. Ready-made lists by region (e.g.
+  Germany, worldwide): [lists/monitor-ips](lists/monitor-ips/).
 - **Import** hands out free pool IPs to new servers; when the pool is too
   small the preview asks: stop, or create the rest without monitoring.
 - **Overview:** "Monitor IP" assigns or changes the monitor IP of one or

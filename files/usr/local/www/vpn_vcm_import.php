@@ -222,12 +222,12 @@ if ($notes) {
 	$p = $f['parsed'];
 	$server = ($f['type'] === 'wg') ? $p['peer']['endpoint_host'] . ':' . $p['peer']['endpoint_port'] : $p['remotes'][0]['host'] . ':' . $p['remotes'][0]['port'];
 ?>
-				<tr<?=($r['loc_status'] === 'none') ? ' class="warning"' : ''?>>
+				<tr>
 					<td><input type="checkbox" class="vcm-include" name="include[<?=$i?>]" value="yes"<?=$r['include'] ? ' checked' : ''?>></td>
 					<td><?=($f['type'] === 'wg') ? 'WG' : 'OVPN'?></td>
 					<td><?=$h($f['name'])?><br><small><?=$h($server)?></small></td>
 					<td><input class="form-control input-sm" style="min-width: 5em" name="city_code[<?=$i?>]" value="<?=$h($r['city_code'])?>"></td>
-					<td><?=$h(trim($r['city'] . ($r['country'] !== '' ? ' (' . $r['country'] . ')' : '')))?></td>
+					<td><?=$h(trim($r['city'] . ($r['country'] !== '' ? ' (' . $r['country'] . ')' : '')))?><?=($r['loc_status'] === 'none') ? '<span class="label label-warning">' . vcm_t('not detected') . '</span>' : ''?></td>
 					<td><input class="form-control input-sm" style="min-width: 11em" name="descr[<?=$i?>]" value="<?=$h($r['descr'])?>"></td>
 					<td><input class="form-control input-sm" style="min-width: 13em" name="gw_name[<?=$i?>]" value="<?=$h($r['gw_name'])?>"></td>
 					<td><input class="form-control input-sm" style="min-width: 13em" name="if_name[<?=$i?>]" value="<?=$h($r['if_name'])?>"></td>
