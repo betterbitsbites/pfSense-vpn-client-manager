@@ -17,6 +17,7 @@ require_once('/usr/local/pkg/vpnclientmanager_apply.inc');
 require_once('/usr/local/pkg/vpnclientmanager_status.inc');
 require_once('/usr/local/pkg/vpnclientmanager_guard.inc');
 require_once('/usr/local/pkg/vpnclientmanager_actions.inc');
+require_once('/usr/local/pkg/vpnclientmanager_pool.inc');
 
 const VCM_VERSION = '0.4.4';
 const VCM_CFG = 'installedpackages/vpnclientmanager';

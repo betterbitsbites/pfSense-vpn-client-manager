@@ -228,3 +228,20 @@ if (!getenv('NO_WG')) {
 		return $out;
 	}
 }
+
+/* Ping and HTTP for the pool (tests): env PING_OK = comma list of answering IPs,
+   HTTP_FILE_<n> / HTTP_FAIL_<n> per URL ending in /<n> (see pool tests) */
+function vcm_ping($ip) {
+	$GLOBALS['vcm_call_log'][] = 'vcm_ping(' . json_encode(array($ip)) . ')';
+	return in_array($ip, explode(',', (string)getenv('PING_OK')), true);
+}
+function vcm_http_get($url) {
+	$GLOBALS['vcm_call_log'][] = 'vcm_http_get(' . json_encode(array($url)) . ')';
+	$n = preg_replace('/[^A-Za-z0-9]/', '', (string)substr(strrchr($url, '/'), 1));
+	if (getenv("HTTP_FAIL_$n")) {
+		return array('ok' => false, 'body' => '', 'error' => getenv("HTTP_FAIL_$n"));
+	}
+	$f = getenv("HTTP_FILE_$n");
+	return ($f && is_readable($f)) ? array('ok' => true, 'body' => file_get_contents($f), 'error' => '') : array('ok' => false, 'body' => '', 'error' => 'HTTP 404');
+}
+function install_cron_job(...$a) { $GLOBALS['vcm_call_log'][] = 'install_cron_job(' . json_encode($a) . ')'; }
