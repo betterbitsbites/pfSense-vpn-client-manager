@@ -1,0 +1,52 @@
+# Monitor IPs for gateways – worldwide
+# Format: one IPv4 per line, text after # is the description.
+# Large public DNS resolvers and the DNS root servers. Each gateway needs its
+# own IP: pfSense routes the monitor IP through that gateway. Do not use an IP
+# that is also a DNS server of the firewall itself.
+1.1.1.1         # Cloudflare Primary
+1.0.0.1         # Cloudflare Secondary
+8.8.8.8         # Google Primary
+8.8.4.4         # Google Secondary
+9.9.9.9         # Quad9 Primary
+149.112.112.112 # Quad9 Secondary
+208.67.222.222  # Cisco OpenDNS Primary
+208.67.220.220  # Cisco OpenDNS Secondary
+64.6.64.6       # Verisign Primary
+64.6.65.6       # Verisign Secondary
+94.140.14.14    # AdGuard DNS Primary
+94.140.15.15    # AdGuard DNS Secondary
+185.228.168.9   # CleanBrowsing Primary
+185.228.169.9   # CleanBrowsing Secondary
+76.76.2.0       # Control D Primary
+76.76.10.0      # Control D Secondary
+76.76.19.19     # Alternate DNS Primary
+76.223.122.150  # Alternate DNS Secondary
+198.101.242.72  # Rackspace / OpenNIC Primary
+23.253.163.53   # Rackspace / OpenNIC Secondary
+8.26.56.26      # Comodo Secure DNS Primary
+8.20.247.20     # Comodo Secure DNS Secondary
+156.154.70.1    # Neustar / UltraDNS Primary
+156.154.71.1    # Neustar / UltraDNS Secondary
+45.90.28.0      # NextDNS Primary
+45.90.30.0      # NextDNS Secondary
+185.222.222.222 # DNS.SB Primary
+45.11.45.11     # DNS.SB Secondary
+77.88.8.8       # Yandex Primary
+77.88.8.1       # Yandex Secondary
+114.114.114.114 # 114DNS Primary
+114.114.115.115 # 114DNS Secondary
+223.5.5.5       # Alibaba AliDNS Primary
+223.6.6.6       # Alibaba AliDNS Secondary
+198.41.0.4      # A-Root (Verisign)
+170.247.170.2   # B-Root (USC-ISI)
+192.33.4.12     # C-Root (Cogent)
+199.7.91.13     # D-Root (Univ. of Maryland)
+192.203.230.10  # E-Root (NASA)
+192.5.5.241     # F-Root (ISC)
+192.112.36.4    # G-Root (US DoD)
+198.97.190.53   # H-Root (US Army)
+192.36.148.17   # I-Root (Netnod)
+192.58.128.30   # J-Root (Verisign)
+193.0.14.129    # K-Root (RIPE NCC)
+199.7.83.42     # L-Root (ICANN)
+202.12.27.33    # M-Root (WIDE Project)

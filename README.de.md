@@ -24,6 +24,8 @@ sauberem Entfernen. English: [README.md](README.md). Konzept:
   aus den Einstellungen (03:17 täglich, sonntags oder am 1.). Listen ergänzen
   und markieren nur: Nicht mehr gelistete IPs werden als „nicht mehr in der
   Quelle“ markiert, IPs, die ein Gateway benutzt, werden nie entfernt.
+  Fertige Listen nach Region (z. B. Deutschland, weltweit):
+  [lists/monitor-ips](lists/monitor-ips/).
 - **Import** vergibt freie Pool-IPs an neue Server; reicht der Pool nicht,
   fragt die Vorschau: stoppen oder den Rest ohne Monitoring anlegen.
 - **Übersicht:** „Monitor-IP“ weist einem oder mehreren Tunneln eine
