@@ -36,6 +36,14 @@ if (isset($_POST['save'])) {
 	$s = $in;
 }
 
+$fetched = null;
+if (isset($_POST['fetch_provider_values'])) {
+	$fetched = vcm_provider_values_fetch();
+	if (!$fetched['ok']) {
+		$input_errors[] = vcm_t('Provider values not fetched: %s', $fetched['error']);
+	}
+}
+
 if (isset($_POST['unexclude']) && is_string($_POST['unexclude'])) {
 	vcm_excluded_ifs_set(array_diff(vcm_excluded_ifs(), array($_POST['unexclude'])));
 	write_config('VPN Client Manager: ' . vcm_t('%s checked again for VPN NAT rules', vcm_if_label($_POST['unexclude'])));
@@ -48,6 +56,9 @@ if ($input_errors) {
 }
 if ($saved) {
 	print_info_box(vcm_t('Settings saved.'), 'success');
+}
+if ($fetched !== null && $fetched['ok']) {
+	print_info_box(vcm_t('Provider values fetched: %d providers.', $fetched['count']), 'success');
 }
 vcm_tabs('settings');
 
@@ -79,12 +90,20 @@ $form->add($section);
 
 $section = new Form_Section(vcm_t('Known provider values'));
 $section->addInput(new Form_Input('provider_values_url', vcm_t('Update URL'), 'text', $s['provider_values_url']))
-	->setHelp(vcm_t('Optional URL of a provider values list (JSON, same format as the built-in list). Leave empty to use only the built-in list.'));
+	->setHelp(vcm_t('Optional URL of a provider values list (JSON, same format as the built-in list). Leave empty to use only the built-in list.') .
+		((vcm_provider_values_status() !== '') ? ' ' . vcm_t('Last fetch: %s', htmlspecialchars(vcm_provider_values_status())) : ''));
 $section->addInput(new Form_Select('update_interval', vcm_t('Update interval'), $s['update_interval'], vcm_update_intervals()))
 	->setHelp(vcm_t('How often lists (provider values, monitoring pool) are fetched. Updates only add and mark, they never remove anything.'));
 $form->add($section);
 
 print $form;
+if (trim((string)vcm_settings()['provider_values_url']) !== '') {
+?>
+<form method="post" action="vpn_vcm_settings.php" style="margin-bottom: 1em;">
+	<button type="submit" name="fetch_provider_values" value="1" class="btn btn-default"><i class="fa-solid fa-download icon-embed-btn"></i><?=vcm_t('Fetch provider values now')?></button>
+</form>
+<?php
+}
 
 $ex = vcm_excluded_ifs();
 ?>

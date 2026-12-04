@@ -442,10 +442,10 @@ function vcm_pool_fetch($id = null) {
 
 const VCM_CRON_CMD = '/usr/local/bin/php -f /usr/local/pkg/vpnclientmanager_cron.php';
 
-/* Cron job for the list updates after the update interval; removed when off or without lists */
+/* Cron job for the list updates after the update interval; removed when off or without lists and provider URL */
 function vcm_pool_cron_sync($write = true) {
 	$iv = (string)(vcm_settings()['update_interval'] ?? 'off');
-	$on = ($iv !== 'off') && (bool)vcm_pool_urls();
+	$on = ($iv !== 'off') && (vcm_pool_urls() || trim((string)(vcm_settings()['provider_values_url'] ?? '')) !== '');
 	$day = ($iv === 'monthly') ? '1' : '*';
 	$wday = ($iv === 'weekly') ? '0' : '*';
 	vcm_call('install_cron_job', VCM_CRON_CMD, $on, '17', '3', $day, '*', $wday, 'root', $write);

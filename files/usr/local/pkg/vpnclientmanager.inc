@@ -298,14 +298,67 @@ function vcm_provider_values_validate($doc) {
 	return $e;
 }
 
-/* Known provider values (built-in list; a downloaded list follows in a later version) */
+/* Known provider values: the built-in list, overlaid per id by the last downloaded list */
 function vcm_provider_values() {
-	static $list = null;
-	if ($list === null) {
+	static $builtin = null;
+	if ($builtin === null) {
 		$doc = @json_decode((string)@file_get_contents(VCM_PROVIDER_VALUES_FILE), true);
-		$list = (is_array($doc) && !vcm_provider_values_validate($doc)) ? $doc['providers'] : array();
+		$builtin = (is_array($doc) && !vcm_provider_values_validate($doc)) ? $doc['providers'] : array();
+	}
+	$dl = @json_decode((string)base64_decode((string)config_get_path(VCM_CFG . '/provider_values_dl', ''), true), true);
+	if (!is_array($dl) || vcm_provider_values_validate($dl)) {
+		return $builtin;
+	}
+	$list = $builtin;
+	foreach ($dl['providers'] as $p) {
+		$found = false;
+		foreach ($list as $i => $b) {
+			if ($b['id'] === $p['id']) {
+				$list[$i] = $p;
+				$found = true;
+			}
+		}
+		if (!$found) {
+			$list[] = $p;
+		}
 	}
 	return $list;
+}
+
+/* Result of the last download of the provider values ('' = never) */
+function vcm_provider_values_status() {
+	return (string)config_get_path(VCM_CFG . '/provider_values_status', '');
+}
+
+/*
+ * Downloads the provider values from the URL of the settings. A list that is
+ * not valid changes nothing (the last good list stays). One write_config.
+ * Returns array(ok, count, error).
+ */
+function vcm_provider_values_fetch() {
+	$url = trim((string)vcm_settings()['provider_values_url']);
+	if ($url === '') {
+		return array('ok' => false, 'count' => 0, 'error' => vcm_t('No update URL set.'));
+	}
+	$r = array('ok' => false, 'count' => 0, 'error' => '');
+	$g = vcm_http_get($url);
+	if (!$g['ok']) {
+		$r['error'] = (string)$g['error'];
+	} else {
+		$doc = json_decode((string)$g['body'], true);
+		$err = is_array($doc) ? vcm_provider_values_validate($doc) : array(vcm_t('Not a JSON document.'));
+		if ($err) {
+			$r['error'] = implode(' ', array_slice($err, 0, 3));
+		} else {
+			config_set_path(VCM_CFG . '/provider_values_dl', base64_encode(json_encode($doc)));
+			$r['ok'] = true;
+			$r['count'] = count($doc['providers']);
+		}
+	}
+	config_set_path(VCM_CFG . '/provider_values_status', date('Y-m-d H:i') . ': ' . ($r['ok'] ?
+		vcm_t('%d providers', $r['count']) : vcm_t('Error: %s', $r['error'])));
+	write_config('VPN Client Manager: provider values fetched');
+	return $r;
 }
 
 /* Known values by provider name (case-insensitive) or by endpoint host name */
