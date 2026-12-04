@@ -165,7 +165,7 @@ function vcm_action_plan($action, $tids, $opts = array()) {
 			} elseif ($ow['tun'] === null) {
 				$why[] = ($t['type'] === 'wg') ? vcm_t('The WireGuard tunnel of this tunnel is missing or was changed outside the package.') :
 					vcm_t('The OpenVPN client of this tunnel is missing or was changed outside the package.');
-			} elseif ($ow['gw'] === null) {
+			} elseif ($ow['gw'] === null && vcm_list_index($st['gws'], 'name', $t['gw_name']) !== null) {
 				$why[] = vcm_t('The gateway of this tunnel is missing or was changed outside the package.');
 			} elseif ($t['type'] === 'wg') {
 				$ip = explode('/', (string)($t['wg_address'] ?? ''))[0];
@@ -201,6 +201,9 @@ function vcm_action_plan($action, $tids, $opts = array()) {
 				}
 			}
 			if (!$why) {
+				if ($ow['gw'] === null) {
+					vcm_gateway_restore($plan, $st, $t);
+				}
 				vcm_tunnel_switch($plan, $st, $t, true);
 			}
 		} elseif ($action === 'delete') {
@@ -356,6 +359,40 @@ function vcm_monitor_plan($assign) {
 }
 
 /* Switches tunnel $t (and its gateway and own NAT rules) on or off in state $st */
+/*
+ * Gateway of tunnel $t was removed outside the package: add it again as it was
+ * last written (stored target state, so the monitor IP stays), or as the
+ * import builds it. A WireGuard interface points to it again.
+ */
+function vcm_gateway_restore(&$plan, &$st, $t) {
+	$sg = vcm_soll_get($t)['gateway'] ?? null;
+	if (is_array($sg) && ($sg['name'] ?? '') === $t['gw_name']) {
+		$g = array();
+		foreach ($sg as $f => $v) {
+			if ($v === null || $f === 'disabled') {
+				continue;
+			}
+			if (in_array($f, vcm_soll_flags(), true)) {
+				$g[$f] = '';
+			} elseif ($v !== '') {
+				$g[$f] = $v;
+			}
+		}
+		$g['interface'] = $t['if_key'];
+	} else {
+		$ip = explode('/', (string)($t['wg_address'] ?? ''))[0];
+		$g = vcm_build_gateway($t['type'], $t['if_key'], $t['gw_name'], $ip, '', vcm_marker($t['id']) . ' ' . (string)($t['descr'] ?? ''), true);
+	}
+	$st['gws'][] = $g;
+	$plan['changes'][] = array('kind' => 'gateway', 'action' => 'new', 'label' => $t['gw_name'], 'detail' => vcm_t('missing, added again'));
+	$ifk = $t['if_key'];
+	if ($t['type'] === 'wg' && isset($st['ifs'][$ifk]) && (string)($st['ifs'][$ifk]['gateway'] ?? '') !== $t['gw_name']) {
+		$st['ifs'][$ifk]['gateway'] = $t['gw_name'];
+		$plan['changes'][] = array('kind' => 'interface', 'action' => 'update', 'label' => $st['ifs'][$ifk]['descr'] ?? $ifk,
+			'detail' => vcm_t('upstream gateway %s', $t['gw_name']));
+	}
+}
+
 function vcm_tunnel_switch(&$plan, &$st, $t, $on) {
 	$o = vcm_owned($st, $t);
 	$act = $on ? 'enable' : 'disable';

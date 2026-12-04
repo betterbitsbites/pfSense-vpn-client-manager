@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.1 – 2026-12-05
+
+- Activating a tunnel whose gateway was removed outside the package adds the
+  gateway again (as last written, with its monitor IP) and points a WireGuard
+  interface to it again; the confirmation lists both. A gateway with that name
+  that was changed outside the package still blocks.
+- New interfaces skip interface numbers that gateways of earlier deleted
+  interfaces still name, so they no longer inherit such a gateway.
+
 ## 0.8.0 – 2026-12-05
 
 Phase 8: leak check v1.

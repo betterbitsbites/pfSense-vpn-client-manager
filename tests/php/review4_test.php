@@ -22,7 +22,8 @@ $GLOBALS['config'] = $save;
 config_set_path('gateways/gateway_item', array_values(array_filter(config_get_path('gateways/gateway_item'), function ($g) {
 	return $g['name'] !== 'GWV4_OVPN_NYC_PRIV';
 })));
-check(isset(vcm_action_plan('enable', array('t2'))['blocked']['t2']), 'I2 activate blocked: gateway missing');
+$p = vcm_action_plan('enable', array('t2'));
+check($p['blocked'] === array() && in_array('GWV4_OVPN_NYC_PRIV', array_column($p['paths']['gateways/gateway_item'] ?? array(), 'name'), true), 'I2 activate: missing gateway is added again');
 $GLOBALS['config'] = $save;
 ob_start();
 vcm_paths_execute(vcm_action_plan('enable', array('t1', 't2')), 'x');

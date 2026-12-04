@@ -45,6 +45,13 @@ function vcm_alloc_names($wg, $ovpn, $ifs) {
 		$out['vpnid'][] = substr($v, 1);
 	}
 	$keys = array_keys((array)config_get_path('interfaces', array()));
+	/* gateways of interfaces deleted earlier still name their key: a new
+	   interface with that key would inherit them */
+	foreach ((array)config_get_path('gateways/gateway_item', array()) as $g) {
+		if (is_array($g) && ($g['interface'] ?? '') !== '') {
+			$keys[] = (string)$g['interface'];
+		}
+	}
 	for ($i = 0; $i < $ifs; $i++) {
 		$keys[] = $out['if'][] = vcm_next_free($keys, 'opt', 1);
 	}
