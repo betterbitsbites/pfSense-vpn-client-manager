@@ -9,6 +9,9 @@
   kept-back rules.
 - Tidy up NAT: only rules that really have to stay behind another rule are
   marked "kept back"; before, one moved rule marked every rule after it.
+- Releases: "latest" moves to a new release only after its packages are
+  uploaded, so `…/releases/latest/download/pfSense-<version>-pkg-VPNClientManager.pkg`
+  always works; README shows it for installing and updating.
 
 ## 0.4.1 – 2026-12-04
 

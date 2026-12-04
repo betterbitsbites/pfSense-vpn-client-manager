@@ -79,9 +79,12 @@ Auf der pfSense als root:
     pkg-static add https://github.com/betterbitsbites/pfSense-vpn-client-manager/releases/latest/download/pfSense-<version>-pkg-VPNClientManager.pkg
 
 `<version>` durch die eigene pfSense-Version ersetzen (`2.9.0` oder `2.9.1`).
-Zum Aktualisieren vorher die alte Version entfernen (Einstellungen bleiben):
+Die Adresse zeigt immer auf das neueste Release, dieselbe Zeile aktualisiert
+also auch; vorher die alte Version entfernen (Einstellungen und Tunnel
+bleiben):
 
     pkg-static delete -y pfSense-pkg-VPNClientManager
+    pkg-static add https://github.com/betterbitsbites/pfSense-vpn-client-manager/releases/latest/download/pfSense-<version>-pkg-VPNClientManager.pkg
 
 ### Auf der pfSense bauen
 
