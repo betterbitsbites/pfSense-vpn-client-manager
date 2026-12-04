@@ -22,14 +22,43 @@ function vcm_pool_row($r) {
 	);
 }
 
+/*
+ * Rows stored by 0.5.0 under "pool": pfSense reads <pool> always as a list
+ * (DHCP pools, xmlparse.inc listtags), so after a save they sat one level
+ * deeper (pool/0/item) and the package did not find them.
+ */
+function vcm_pool_legacy() {
+	$p = config_get_path(VCM_CFG . '/pool', null);
+	if (!is_array($p)) {
+		return array();
+	}
+	$rows = array();
+	foreach (isset($p['item']) ? array($p) : $p as $blk) {
+		foreach ((array)(is_array($blk) ? ($blk['item'] ?? array()) : array()) as $r) {
+			if (is_array($r)) {
+				$rows[] = $r;
+			}
+		}
+	}
+	return $rows;
+}
+
 function vcm_pool() {
-	return array_values(array_filter(array_map('vcm_pool_row', vcm_list_get('pool')), function ($r) {
-		return $r['ip'] !== '';
-	}));
+	$out = array();
+	$seen = array();
+	foreach (array_merge(vcm_list_get('monitorpool'), vcm_pool_legacy()) as $r) {
+		$r = vcm_pool_row($r);
+		if ($r['ip'] !== '' && !isset($seen[$r['ip']])) {
+			$seen[$r['ip']] = true;
+			$out[] = $r;
+		}
+	}
+	return $out;
 }
 
 function vcm_pool_set($items) {
-	vcm_list_set('pool', array_map('vcm_pool_row', array_values($items)));
+	config_del_path(VCM_CFG . '/pool');
+	vcm_list_set('monitorpool', array_map('vcm_pool_row', array_values($items)));
 }
 
 /*
