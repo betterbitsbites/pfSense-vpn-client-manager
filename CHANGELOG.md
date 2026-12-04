@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0 – 2026-12-04
+
+- Detection of manual changes: every tunnel keeps the target state of its
+  objects (WireGuard tunnel and peer or OpenVPN client, interface, gateway
+  with monitor IP and thresholds, own outbound NAT rules). The overview marks
+  tunnels changed outside the package as "manually changed" and names the
+  parts and fields. Package actions take over only the fields they change.
+  Secrets are kept only as a hash and never shown.
+- Update of a manually changed tunnel: the preview shows the differences and
+  asks per part "keep manual version" (preselected) or "create by the
+  scheme"; the confirmation lists the choice.
+- On update, settings the package does not manage (e.g. made in the pfSense
+  GUI) now stay in WireGuard tunnels, peers and OpenVPN clients; before they
+  were replaced as a whole.
+- Tunnels from older versions take their current state as target state when
+  the package is updated.
+
 ## 0.5.1 – 2026-12-04
 
 - Monitoring pool: added IPs were reported as added, but the pool stayed

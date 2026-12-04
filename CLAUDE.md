@@ -23,7 +23,7 @@ Dieses Repo enthält ein pfSense-Paket, das noch gebaut werden muss. Die vollst�
 2. Implementierungsplan in Phasen schreiben, z. B.: Datenmodell + Paketgerüst → Import (Typ-/Standort-Erkennung, Vorschau) → Anlegen von Tunnel/Interface/Gateway/NAT → Übersicht + Aktionen + Schutzprüfungen → Monitoring-Pool → Soll/Ist-Erkennung → Zugangsdaten/Schlüssel → Leak-Check.
 3. Jede Phase so bauen, dass sie auf einer echten pfSense testbar ist.
 
-## Dateien (Stand 0.5.0)
+## Dateien (Stand 0.6.0)
 
 | Datei | Zweck |
 |---|---|
@@ -37,7 +37,8 @@ Dieses Repo enthält ein pfSense-Paket, das noch gebaut werden muss. Die vollst�
 | `files/usr/local/pkg/vpnclientmanager_status.inc` | Status lesen: Tunnel, Handshake, Gateway (dpinger), VLANs aus eigenen NAT-Regeln, Schlüsselalter |
 | `files/usr/local/pkg/vpnclientmanager_guard.inc` | Schutzprüfungen: wo Gateway, Interface und Monitor-IP noch benutzt werden |
 | `files/usr/local/pkg/vpnclientmanager_actions.inc` | `vcm_paths_execute()` (ein `write_config`, Reloads), Aktionen (aktivieren, deaktivieren, wechseln, löschen, neu starten), NAT-Abdeckung, NAT aufräumen, Änderungstabelle |
-| `files/usr/local/pkg/vpnclientmanager_pool.inc` | Monitoring-Pool: IPs (`pool`), Belegung aus allen Gateways, freie IPs, Listen-Parser, Abgleich (nur ergänzen/markieren), Ping, Listen-URLs (`pool_urls`), Abruf, Cron (`vcm_pool_cron_sync`) |
+| `files/usr/local/pkg/vpnclientmanager_pool.inc` | Monitoring-Pool: IPs (`monitorpool`; nie Namen aus pfSenses `listtags()` als Schlüssel, siehe `tests/php/listtags_test.php`), Belegung aus allen Gateways, freie IPs, Listen-Parser, Abgleich (nur ergänzen/markieren), Ping, Listen-URLs (`pool_urls`), Abruf, Cron (`vcm_pool_cron_sync`) |
+| `files/usr/local/pkg/vpnclientmanager_soll.inc` | Soll/Ist: Abbild pro Teil (Feldlisten, Normalisierung, Geheimnisse als Hash), Vergleich `vcm_soll_diff`, Pflege in `vcm_paths_execute`, Zusammenführen beim Update (`vcm_soll_merge`), Grundlinie bei Install, Anzeige |
 | `files/usr/local/pkg/vpnclientmanager_cron.php` | Vom Cron aufgerufen: ruft die Pool-Listen ab, schreibt ins Systemlog |
 | `files/usr/local/pkg/vpnclientmanager_providers.json` | Eingebaute Anbieterwerte (Format siehe Konzept) |
 | `files/usr/local/www/vpn_vcm_*.php` | Seiten (Übersicht, Import, Anbieter, Monitoring-Pool, Einstellungen, NAT aufräumen) |

@@ -71,3 +71,12 @@
 ### Task 4: Version 0.6.0, Doku, Review, Release
 
 CHANGELOG, READMEs, CLAUDE.md-Dateitabelle, Roadmap ✓, Prüfliste für die Box: GUI-Speichern ohne Änderung (Gateway, Interface, WG-Tunnel/Peer, OpenVPN-Client) → keine Markierung; Monitor-IP/Schwellwert von Hand → Markierung; Update mit „behalten“/„nach Schema“; Upgrade von 0.5 → keine Markierungen.
+
+## Prüfliste auf der Box (0.6.0)
+
+- [ ] Update von 0.5.x: Übersicht zeigt bei keinem Tunnel „manuell geändert“.
+- [ ] In der pfSense-GUI ohne Änderung speichern: Gateway, Interface, WireGuard-Tunnel, WireGuard-Peer, OpenVPN-Client → weiterhin keine Markierung. (Falls doch: Feld aus der Markierung notieren – dann normalisiert das Paket es falsch.)
+- [ ] Gateway: Monitor-IP oder „Latency thresholds“ von Hand ändern → Markierung „Gateway: monitor“ bzw. „latencylow/latencyhigh“.
+- [ ] Eigene NAT-Regel von Hand löschen → Markierung „Outbound-NAT-Regeln“.
+- [ ] Tunnel deaktivieren/aktivieren über das Paket → Markierung aus dem Schritt davor bleibt, keine neue.
+- [ ] Gleiche Datei erneut importieren: Vorschau zeigt den Block „Manuelle Änderungen“, „behalten“ → Werte bleiben; zweiter Import mit „nach Schema anlegen“ → Werte wie vom Paket, Markierung weg.

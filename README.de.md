@@ -6,13 +6,27 @@ Tunnel, Interface, Gateway (mit Monitor-IP) und Outbound-NAT, inklusive
 sauberem Entfernen. English: [README.md](README.md). Konzept:
 [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Stand: Version 0.5.0 (Phase 5 von 8).** Das Paket importiert
+> **Stand: Version 0.6.0 (Phase 6 von 8).** Das Paket importiert
 > Anbieter-Dateien, legt die Tunnel nach einer Bestätigung an, verwaltet sie
-> in einer Übersicht und vergibt Monitor-IPs aus einem Pool. Die Erkennung
-> von Änderungen von Hand folgt in der nächsten Phase
-> ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
+> in einer Übersicht, vergibt Monitor-IPs aus einem Pool und erkennt
+> Änderungen von Hand. Pflege von Zugangsdaten und Schlüsseln folgt in der
+> nächsten Phase ([Roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## Was 0.5.0 enthält
+## Was 0.6.0 enthält
+
+- **Manuelle Änderungen:** Das Paket merkt sich den Sollzustand jedes
+  Objekts, das es angelegt hat (WireGuard-Tunnel und -Peer bzw.
+  OpenVPN-Client, Interface, Gateway, eigene Outbound-NAT-Regeln), und
+  vergleicht ihn mit der pfSense. Ein Tunnel, dessen Objekte außerhalb des
+  Pakets geändert wurden, wird in der Übersicht als „manuell geändert“
+  markiert, mit Teil und Feldern (z. B. „Gateway: monitor, latencyhigh“).
+  Eigene Änderungen des Pakets (Aktivieren, Monitor-IP, NAT) verdecken nie
+  eine manuelle Änderung in einem anderen Feld. Geheimnisse werden nur als
+  Hash verglichen und nie angezeigt.
+- **Update mit manuellen Änderungen:** Ein erneuter Import zeigt, was von
+  Hand geändert wurde, und fragt pro Teil: manuelle Version behalten (nur die
+  geänderten Felder bleiben, der Rest wird aus der Datei aktualisiert) oder
+  wieder nach Schema anlegen. Vorausgewählt ist „behalten“.
 
 - **Monitoring-Pool** (Reiter *Monitoring-Pool*): Monitor-IPs für die
   Gateways. Jede IP zeigt, welches Gateway sie benutzt, ermittelt aus *allen*

@@ -6,13 +6,26 @@ imported server it creates the tunnel, interface, gateway (with monitor IP) and
 outbound NAT rules, and it removes them cleanly again.
 German: [README.de.md](README.de.md). Concept: [docs/KONZEPT.md](docs/KONZEPT.md).
 
-> **Status: version 0.5.0 (phase 5 of 8).** The package imports provider
+> **Status: version 0.6.0 (phase 6 of 8).** The package imports provider
 > files, creates the tunnels after a confirmation, manages them in an
-> overview and hands out monitor IPs from a pool. Detection of manual changes
-> follows in the next phase
+> overview, hands out monitor IPs from a pool and detects manual changes.
+> Credentials and key maintenance follow in the next phase
 > ([roadmap](docs/superpowers/plans/2026-12-02-roadmap.md)).
 
-## What is there in 0.5.0
+## What is there in 0.6.0
+
+- **Manual changes:** the package remembers the target state of every object
+  it made (WireGuard tunnel and peer or OpenVPN client, interface, gateway,
+  own outbound NAT rules) and compares it with pfSense. A tunnel whose objects
+  were changed outside the package is marked "manually changed" in the
+  overview, with the part and the fields (e.g. "Gateway: monitor,
+  latencyhigh"). Changes the package makes itself (activate, monitor IP, NAT)
+  never hide a manual change in another field. Secrets are compared only as a
+  hash and never shown.
+- **Update with manual changes:** importing a server again shows what was
+  changed by hand and asks per part: keep the manual version (only the changed
+  fields stay, the rest is updated from the file) or create it again by the
+  scheme. "Keep" is preselected.
 
 - **Monitoring pool** (tab *Monitoring pool*): monitor IPs for the gateways.
   Each IP shows which gateway uses it, taken from *all* gateways (also those
