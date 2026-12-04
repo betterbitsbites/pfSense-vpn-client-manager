@@ -18,6 +18,14 @@ Phase 7: credentials and keys.
   cron after the update interval; the downloaded list overlays the built-in
   values per provider, an invalid list or error page changes nothing. The
   cron job now also runs when only a provider values URL is set.
+- Entry form: optional "New tunnel address" with a new shared WireGuard key
+  (Mullvad gives every key its own address): interface, gateway, tunnel
+  record and entry get it. OpenVPN passwords are no longer trimmed (leading
+  or trailing spaces stay).
+- Fix: deleting (or changing) many tunnels at once could take longer than the
+  web server waits; PHP stopped before saving, so the tunnels were taken down
+  but stayed configured. The run now finishes even after the browser has
+  given up.
 
 ## 0.6.4 – 2026-12-04
 
