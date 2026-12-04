@@ -30,6 +30,7 @@ function vcm_paths_execute($plan, $msg) {
 	foreach ($rl['ovpn_delete'] as $c) {
 		vcm_reload_step($err, 'openvpn_delete', 'client', $c);
 	}
+	$pre = vcm_soll_snapshot_all();
 	foreach ($plan['paths'] ?? array() as $path => $value) {
 		config_set_path($path, $value);
 	}
@@ -44,6 +45,10 @@ function vcm_paths_execute($plan, $msg) {
 			return !in_array($t['id'], $plan['tunnels_delete'], true);
 		})));
 	}
+	/* what the package wrote becomes the target state; manual changes elsewhere stay marked */
+	vcm_soll_update($pre, $plan['soll'] ?? array(), array_map(function ($t) {
+		return (string)($t['id'] ?? '');
+	}, $plan['tunnels'] ?? array()));
 	if (isset($plan['before_write']) && is_callable($plan['before_write'])) {
 		($plan['before_write'])();
 	}

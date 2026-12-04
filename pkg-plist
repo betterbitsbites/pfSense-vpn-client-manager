@@ -3,6 +3,7 @@
 pkg/vpnclientmanager_i18n.inc
 pkg/vpnclientmanager.inc
 pkg/vpnclientmanager_import.inc
+pkg/vpnclientmanager_soll.inc
 pkg/vpnclientmanager_cron.php
 pkg/vpnclientmanager_pool.inc
 pkg/vpnclientmanager_actions.inc

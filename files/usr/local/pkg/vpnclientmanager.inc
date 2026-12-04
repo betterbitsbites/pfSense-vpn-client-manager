@@ -18,6 +18,7 @@ require_once('/usr/local/pkg/vpnclientmanager_status.inc');
 require_once('/usr/local/pkg/vpnclientmanager_guard.inc');
 require_once('/usr/local/pkg/vpnclientmanager_actions.inc');
 require_once('/usr/local/pkg/vpnclientmanager_pool.inc');
+require_once('/usr/local/pkg/vpnclientmanager_soll.inc');
 
 const VCM_VERSION = '0.5.0';
 const VCM_CFG = 'installedpackages/vpnclientmanager';
@@ -629,7 +630,9 @@ function vcm_install() {
 	}
 	/* an update removes the old package (and its cron job) first */
 	vcm_pool_cron_sync(false);
-	if ($new !== $cur || config_get_path('cron', array()) !== $cron) {
+	/* tunnels of older versions: the current state becomes their target state */
+	$base = vcm_soll_baseline();
+	if ($new !== $cur || $base > 0 || config_get_path('cron', array()) !== $cron) {
 		write_config('VPN Client Manager: installed');
 	}
 	return true;
