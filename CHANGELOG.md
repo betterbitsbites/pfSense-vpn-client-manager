@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.5 – 2026-12-04
+
+- Overview: "VLANs" per tunnel and for the selected tunnels. Check the
+  interfaces whose traffic may leave through the tunnel; the preview lists
+  the own outbound NAT rules that are added or removed. A VLAN whose
+  firewall rules still send traffic to the tunnel's gateway (directly or
+  through a gateway group) is not removed; the tunnel is left out with the
+  rule named.
+
 ## 0.7.4 – 2026-12-04
 
 - Overview, "Monitor IP": the new monitor IP is chosen from a drop-down list

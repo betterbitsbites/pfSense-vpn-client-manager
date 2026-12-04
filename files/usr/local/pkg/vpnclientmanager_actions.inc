@@ -828,3 +828,76 @@ function vcm_job_detach($url) {
 		fastcgi_finish_request();
 	}
 }
+
+/* ---------- VLANs of tunnels ---------- */
+
+/*
+ * Plan to set the VLANs (LAN-side interfaces with own outbound NAT rules) of
+ * tunnels $tids to exactly $vlans. Missing NAT rules are added like pfSense's
+ * automatic ones, own rules of other VLANs removed. A VLAN whose firewall
+ * rules still send traffic to the tunnel's gateway (directly or through a
+ * gateway group) is not removed: the tunnel is left out with the reasons.
+ */
+function vcm_vlan_plan($tids, $vlans) {
+	$plan = array('errors' => array(), 'changes' => array(), 'paths' => array(), 'tunnels' => array(), 'reload' => array(),
+		'blocked' => array(), 'done' => array());
+	$lan = vcm_lan_interfaces();
+	$vlans = array_values(array_unique(array_filter((array)$vlans, 'is_string')));
+	foreach ($vlans as $v) {
+		if (!isset($lan[$v])) {
+			$plan['errors'][] = vcm_t('Unknown or unsuitable interface.');
+			return $plan;
+		}
+	}
+	$nat = array_values((array)config_get_path('nat/outbound/rule', array()));
+	$new = array();
+	foreach (array_unique((array)$tids) as $tid) {
+		$t = vcm_tunnel((string)$tid);
+		if ($t === null) {
+			continue;
+		}
+		$have = vcm_tunnel_nat_vlans($t);
+		$add = array_values(array_diff($vlans, $have));
+		$del = array_values(array_diff($have, $vlans));
+		$groups = vcm_gateway_groups_of($t['gw_name']);
+		$why = array();
+		foreach ($del as $v) {
+			foreach ((array)config_get_path('filter/rule', array()) as $i => $r) {
+				$gw = (string)($r['gateway'] ?? '');
+				if (is_array($r) && in_array($v, explode(',', (string)($r['interface'] ?? '')), true) &&
+				    ($gw === $t['gw_name'] || ($gw !== '' && in_array($gw, $groups, true)))) {
+					$why[] = vcm_t('%1$s stays: %2$s sends its traffic to this gateway', $lan[$v]['descr'] ?? $v, vcm_rule_label($r, $i));
+				}
+			}
+		}
+		if ($why) {
+			$plan['blocked'][$t['id']] = $why;
+			continue;
+		}
+		if (!$add && !$del) {
+			continue;
+		}
+		foreach ($add as $v) {
+			foreach (vcm_nat_rules_for($v, $t['if_key'], vcm_marker($t['id']), $lan[$v]['descr']) as $r) {
+				$new[] = $r;
+				$plan['changes'][] = array('kind' => 'nat_rule', 'action' => 'new', 'label' => $lan[$v]['descr'] . ' → ' . vcm_if_label($t['if_key']), 'detail' => $r['descr']);
+			}
+		}
+		foreach ($nat as $k => $r) {
+			if (is_array($r) && ($r['interface'] ?? '') === $t['if_key'] && vcm_marker_parse((string)($r['descr'] ?? '')) === $t['id'] &&
+			    in_array((string)($r['source']['network'] ?? ''), $del, true)) {
+				$plan['changes'][] = array('kind' => 'nat_rule', 'action' => 'remove', 'label' => (string)$r['descr'], 'detail' => '');
+				unset($nat[$k]);
+			}
+		}
+		$t['vlans'] = implode(',', $vlans);
+		$plan['tunnels'][] = $t;
+		$plan['done'][] = $t['id'];
+	}
+	if (!$plan['done']) {
+		$plan['errors'][] = $plan['blocked'] ? vcm_t('None of the selected tunnels can be changed.') : vcm_t('Nothing to change.');
+		return $plan;
+	}
+	$plan['paths']['nat/outbound/rule'] = $new ? vcm_nat_insert(array_values($nat), $new, vcm_interface_order()) : array_values($nat);
+	return $plan;
+}

@@ -62,6 +62,7 @@ function vcm_dict_de() {
 		'%1$s is kept: gateway %2$s uses it.' => '%1$s bleibt: Gateway %2$s benutzt sie.',
 		'%1$s is longer than %2$d characters.' => '%1$s ist länger als %2$d Zeichen.',
 		'%1$s is the address of interface %2$s.' => '%1$s ist die Adresse des Interfaces %2$s.',
+		'%1$s stays: %2$s sends its traffic to this gateway' => '%1$s bleibt: %2$s schickt ihren Verkehr an dieses Gateway',
 		'%1$s was left out: %2$s' => '%1$s wurde ausgelassen: %2$s',
 		'%1$s: %2$s no longer belongs to this tunnel (changed outside the package). Import the file as a new tunnel instead.' => '%1$s: %2$s gehört nicht mehr zu diesem Tunnel (außerhalb des Pakets geändert). Bitte die Datei als neuen Tunnel importieren.',
 		'%1$s: the old monitor IP cannot be changed: %2$s' => '%1$s: Die alte Monitor-IP kann nicht geändert werden: %2$s',
@@ -534,6 +535,7 @@ function vcm_dict_de() {
 		'this package' => 'dieses Paket',
 		'This page reloads until they are done.' => 'Diese Seite lädt neu, bis sie fertig sind.',
 		'Tidy up NAT' => 'NAT aufräumen',
+		'Traffic of the checked interfaces may leave through the tunnel (own outbound NAT rules). With several tunnels selected, all of them get exactly these.' => 'Verkehr der angehakten Interfaces darf durch den Tunnel hinaus (eigene Outbound-NAT-Regeln). Bei mehreren ausgewählten Tunneln bekommen alle genau diese.',
 		'Traffic shaper queue "%s"' => 'Traffic-Shaper-Queue „%s“',
 		'Tunnel' => 'Tunnel',
 		'tunnel' => 'Tunnel',
@@ -564,7 +566,9 @@ function vcm_dict_de() {
 		'user name and password' => 'Benutzername und Passwort',
 		'Virtual IP %s' => 'Virtuelle IP %s',
 		'VLANs' => 'VLANs',
+		'VLANs changed: %s' => 'VLANs geändert: %s',
 		'VLANs for the outbound NAT rules' => 'VLANs für die Outbound-NAT-Regeln',
+		'VLANs of %s' => 'VLANs von %s',
 		'VPN Client Manager' => 'VPN Client Manager',
 		'VPN Client Manager: %d tunnels created or updated' => 'VPN Client Manager: %d Tunnel angelegt oder aktualisiert',
 		'warn after %d days' => 'Warnung nach %d Tagen',
@@ -582,6 +586,7 @@ function vcm_dict_de() {
 		'WireGuard tunnel %s' => 'WireGuard-Tunnel %s',
 		'With "automatic", pfSense may pick a VPN gateway as default, and the traffic of the firewall itself would go through the VPN.' => 'Bei „automatisch“ kann pfSense ein VPN-Gateway als Standard wählen; dann liefe der Verkehr der Firewall selbst über das VPN.',
 		'yes' => 'ja',
+		'Your firewall rules decide which traffic uses the tunnel; these NAT rules only let it out.' => 'Welcher Verkehr den Tunnel nutzt, entscheiden deine Firewall-Regeln; diese NAT-Regeln lassen ihn nur hinaus.',
 	);
 	return $d;
 }

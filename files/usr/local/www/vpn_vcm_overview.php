@@ -39,6 +39,8 @@ $confirm = (is_string($_GET['confirm'] ?? null) && in_array($_GET['confirm'], $a
 $confirm_ids = $valid_ids(explode(',', is_string($_GET['ids'] ?? null) ? $_GET['ids'] : ''));
 $switch = !empty($_GET['switch']);
 $monitor_ids = $valid_ids(explode(',', is_string($_GET['monitor'] ?? null) ? $_GET['monitor'] : ''));
+$vlan_ids = $valid_ids(explode(',', is_string($_GET['vlans'] ?? null) ? $_GET['vlans'] : ''));
+$vlan_post = is_array($_POST['vlan_set'] ?? null) ? array_values(array_filter($_POST['vlan_set'], 'is_string')) : null;
 $result = null;
 $lan_all = vcm_lan_interfaces();
 $cover = (is_string($_GET['cover'] ?? null) && isset($lan_all[$_GET['cover']])) ? $_GET['cover'] : '';
@@ -88,9 +90,32 @@ if (isset($_POST['act']) || isset($_POST['bulk'])) {
 	} elseif ($act === 'monitor') {
 		pfSenseHeader('vpn_vcm_overview.php?monitor=' . implode(',', $ids));
 		exit;
+	} elseif ($act === 'vlans') {
+		pfSenseHeader('vpn_vcm_overview.php?vlans=' . implode(',', $ids));
+		exit;
 	} elseif (in_array($act, $actions_ok, true)) {
 		pfSenseHeader('vpn_vcm_overview.php?confirm=' . $act . '&ids=' . implode(',', $ids));
 		exit;
+	}
+} elseif ($vlan_ids && isset($_POST['execute_vlans'])) {
+	$plan = vcm_vlan_plan($vlan_ids, $vlan_post ?? array());
+	if ($plan['errors']) {
+		foreach ($plan['errors'] as $e) {
+			$messages[] = array('danger', $e);
+		}
+	} else {
+		$list = implode(', ', array_map(function ($id) {
+			return vcm_tunnel($id)['gw_name'];
+		}, $plan['done']));
+		$result = vcm_paths_execute($plan, 'VPN Client Manager: ' . vcm_t('VLANs changed: %s', $list));
+		$messages[] = array('success', vcm_t('VLANs changed: %s', $list));
+		foreach ($plan['blocked'] as $id => $why) {
+			$messages[] = array('warning', vcm_t('%1$s was left out: %2$s', vcm_tunnel($id)['gw_name'] ?? $id, implode('; ', $why)));
+		}
+		if ($result['reload_errors']) {
+			$messages[] = array('warning', vcm_t('The configuration was saved, but these parts could not be reloaded. Check them or reboot:') . ' ' . implode('; ', $result['reload_errors']));
+		}
+		$vlan_ids = array();
 	}
 } elseif ($monitor_ids && isset($_POST['execute_monitor'])) {
 	$assign = array();
@@ -164,6 +189,51 @@ foreach ($messages as $m) {
 }
 /* while a job runs, no status of the tunnels: reading it may wait for the running step */
 if ($job_running) {
+	include('foot.inc');
+	exit;
+}
+
+/* ---------- VLANs of tunnels ---------- */
+
+if ($vlan_ids) {
+	$lan = vcm_lan_interfaces();
+	if ($vlan_post === null) {
+		/* pre-checked: the VLANs the selected tunnels have now */
+		$vlan_post = array();
+		foreach ($vlan_ids as $id) {
+			$vlan_post = array_merge($vlan_post, vcm_tunnel_nat_vlans(vcm_tunnel($id)));
+		}
+		$vlan_post = array_values(array_unique($vlan_post));
+	}
+	$plan = vcm_vlan_plan($vlan_ids, $vlan_post);
+	$url = 'vpn_vcm_overview.php?vlans=' . implode(',', $vlan_ids);
+?>
+<form method="post" action="<?=$h($url)?>">
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=$h(vcm_t('VLANs of %s', implode(', ', array_map(function ($id) {
+		return vcm_tunnel($id)['gw_name'];
+	}, $vlan_ids))))?></h2></div>
+	<div class="panel-body">
+		<p><?=vcm_t('Traffic of the checked interfaces may leave through the tunnel (own outbound NAT rules). With several tunnels selected, all of them get exactly these.')?></p>
+<?php foreach ($lan as $k => $l): ?>
+		<div class="checkbox"><label><input type="checkbox" name="vlan_set[]" value="<?=$h($k)?>"<?=in_array($k, $vlan_post, true) ? ' checked' : ''?>> <?=$h($l['descr'] . ' (' . $l['subnet'] . ')')?></label></div>
+<?php endforeach; ?>
+<?php if (!$plan['errors']): ?>
+		<?=vcm_changes_table($plan['changes'])?>
+<?php endif; ?>
+<?php foreach ($plan['blocked'] as $id => $why): ?>
+		<p><span class="label label-warning"><?=$h(vcm_tunnel($id)['gw_name'])?></span> <?=$h(implode('; ', $why))?></p>
+<?php endforeach; ?>
+		<p class="help-block"><?=vcm_t('Your firewall rules decide which traffic uses the tunnel; these NAT rules only let it out.')?></p>
+	</div>
+</div>
+<nav class="action-buttons">
+	<button type="submit" name="refresh_vlans" value="1" class="btn btn-primary"><i class="fa-solid fa-arrows-rotate icon-embed-btn"></i><?=vcm_t('Update preview')?></button>
+	<button type="submit" name="execute_vlans" value="1" class="btn btn-success"<?=$plan['errors'] ? ' disabled' : ''?>><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Execute')?></button>
+	<a href="vpn_vcm_overview.php" class="btn btn-default"><i class="fa-solid fa-arrow-left icon-embed-btn"></i><?=vcm_t('Back to the overview')?></a>
+</nav>
+</form>
+<?php
 	include('foot.inc');
 	exit;
 }
@@ -453,6 +523,7 @@ $badge = function ($cls, $text) use ($h) {
 					<td><?=$key?></td>
 					<td style="white-space: nowrap">
 						<button type="submit" class="btn btn-xs btn-default" name="act" value="monitor:<?=$id?>" title="<?=vcm_t('Monitor IP')?>"><i class="fa-solid fa-heart-pulse"></i></button>
+						<button type="submit" class="btn btn-xs btn-default" name="act" value="vlans:<?=$id?>" title="<?=vcm_t('VLANs')?>"><i class="fa-solid fa-network-wired"></i></button>
 						<button type="submit" class="btn btn-xs btn-default" name="act" value="restart:<?=$id?>" title="<?=vcm_t('Restart')?>"><i class="fa-solid fa-arrows-rotate"></i></button>
 <?php if ($s['enabled']): ?>
 						<button type="submit" class="btn btn-xs btn-warning" name="act" value="disable:<?=$id?>" title="<?=vcm_t('Deactivate')?>"><i class="fa-solid fa-ban"></i></button>
@@ -472,6 +543,7 @@ endforeach; ?>
 <nav class="action-buttons">
 	<span class="help-inline"><?=vcm_t('Selected tunnels:')?></span>
 	<button type="submit" name="bulk" value="monitor" class="btn btn-sm btn-default"><i class="fa-solid fa-heart-pulse icon-embed-btn"></i><?=vcm_t('Monitor IP')?></button>
+	<button type="submit" name="bulk" value="vlans" class="btn btn-sm btn-default"><i class="fa-solid fa-network-wired icon-embed-btn"></i><?=vcm_t('VLANs')?></button>
 	<button type="submit" name="bulk" value="restart" class="btn btn-sm btn-default"><i class="fa-solid fa-arrows-rotate icon-embed-btn"></i><?=vcm_t('Restart')?></button>
 	<button type="submit" name="bulk" value="enable" class="btn btn-sm btn-success"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Activate')?></button>
 	<button type="submit" name="bulk" value="disable" class="btn btn-sm btn-warning"><i class="fa-solid fa-ban icon-embed-btn"></i><?=vcm_t('Deactivate')?></button>
