@@ -504,3 +504,80 @@ function vcm_coverage_plan($ifk, $tids) {
 	$plan['paths']['nat/outbound/rule'] = vcm_nat_insert($nat, $new, vcm_interface_order());
 	return $plan;
 }
+
+/* ---------- NAT cleanup ---------- */
+
+/*
+ * Plan for "Tidy up NAT": sources that are exactly an interface subnet become
+ * "<interface> subnets"; for wider networks $choices[index] decides
+ * (keep | if:<key> | split, default keep); then all rules are sorted without
+ * changing their behaviour. Returns the plan plus before, after, held
+ * (indexes into after), options (index => source options of rules with a choice).
+ */
+function vcm_natclean_plan($choices) {
+	$plan = array('errors' => array(), 'changes' => array(), 'paths' => array(), 'reload' => array(),
+		'before' => array(), 'after' => array(), 'held' => array(), 'options' => array(), 'converted' => 0);
+	$rules = array_values((array)config_get_path('nat/outbound/rule', array()));
+	$plan['before'] = $rules;
+	$work = array();
+	foreach ($rules as $i => $r) {
+		$o = vcm_nat_source_options($r);
+		if ($o['exact'] !== null) {
+			$r['source'] = array('network' => $o['exact']);
+			$r['vcm_changed'] = true;
+			$plan['converted']++;
+			$work[] = $r;
+			continue;
+		}
+		if ($o['covered']) {
+			$plan['options'][$i] = $o;
+			$c = is_string($choices[$i] ?? null) ? $choices[$i] : 'keep';
+			if ($c === 'split') {
+				foreach ($o['covered'] as $k) {
+					$x = $r;
+					$x['source'] = array('network' => $k);
+					$x['vcm_changed'] = true;
+					$work[] = $x;
+				}
+				$plan['converted']++;
+				continue;
+			}
+			if (strpos($c, 'if:') === 0) {
+				$k = substr($c, 3);
+				if (!in_array($k, $o['covered'], true)) {
+					$plan['errors'][] = vcm_t('Rule %d: invalid choice.', $i + 1);
+					continue;
+				}
+				$r['source'] = array('network' => $k);
+				$r['vcm_changed'] = true;
+				$plan['converted']++;
+			}
+		}
+		$work[] = $r;
+	}
+	if ($plan['errors']) {
+		return $plan;
+	}
+	$s = vcm_nat_sort_all($work, vcm_interface_order());
+	$after = $s['rules'];
+	$plan['held'] = array();
+	foreach ($s['held'] as $wi) {
+		$plan['held'][] = array_search($work[$wi], $after, true);
+	}
+	$plan['after'] = $after;
+	$clean = array_map(function ($r) {
+		unset($r['vcm_changed']);
+		return $r;
+	}, $after);
+	if ($clean === $rules) {
+		$plan['errors'][] = vcm_t('The outbound NAT rules are already in order.');
+		return $plan;
+	}
+	$moved = 0;
+	foreach ($clean as $i => $r) {
+		$moved += (($rules[$i] ?? null) !== $r) ? 1 : 0;
+	}
+	$plan['changes'][] = array('kind' => 'nat_rule', 'action' => 'move', 'label' => vcm_t('%d of %d rules change place or source', $moved, count($clean)), 'detail' => '');
+	$plan['paths']['nat/outbound/rule'] = $clean;
+	return $plan;
+}

@@ -13,6 +13,7 @@ pkg/vpnclientmanager_locations.inc
 pkg/vpnclientmanager_providers.json
 pkg/vpnclientmanager.xml
 www/vpn_vcm_import.php
+www/vpn_vcm_natclean.php
 www/vpn_vcm_overview.php
 www/vpn_vcm_providers.php
 www/vpn_vcm_settings.php

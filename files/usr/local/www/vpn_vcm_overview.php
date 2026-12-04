@@ -334,6 +334,7 @@ endforeach; ?>
 	<button type="submit" name="bulk" value="enable" class="btn btn-sm btn-success"><i class="fa-solid fa-check icon-embed-btn"></i><?=vcm_t('Activate')?></button>
 	<button type="submit" name="bulk" value="disable" class="btn btn-sm btn-warning"><i class="fa-solid fa-ban icon-embed-btn"></i><?=vcm_t('Deactivate')?></button>
 	<button type="submit" name="bulk" value="delete" class="btn btn-sm btn-danger"><i class="fa-solid fa-trash-can icon-embed-btn"></i><?=vcm_t('Delete')?></button>
+	<a href="vpn_vcm_natclean.php" class="btn btn-sm btn-default"><i class="fa-solid fa-arrow-down-wide-short icon-embed-btn"></i><?=vcm_t('Tidy up NAT')?></a>
 </nav>
 </form>
 <script>
@@ -350,6 +351,9 @@ endforeach; ?>
 </script>
 <?php endif; ?>
 
+<?php if (!$tunnels): ?>
+<nav class="action-buttons"><a href="vpn_vcm_natclean.php" class="btn btn-sm btn-default"><i class="fa-solid fa-arrow-down-wide-short icon-embed-btn"></i><?=vcm_t('Tidy up NAT')?></a></nav>
+<?php endif; ?>
 <div class="panel panel-default">
 	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Entries')?></h2></div>
 	<div class="panel-body table-responsive">
