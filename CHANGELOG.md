@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.3 – 2026-12-04
+
+- Overview readable in the dark theme: states as labels instead of coloured
+  text, entry headings without the light background.
+- A gateway without monitoring is shown as "online (not monitored)" only while
+  its tunnel is up, otherwise as "not monitored" (pfSense always reports
+  unmonitored gateways as online).
+
 ## 0.4.2 – 2026-12-04
 
 - Tidy up NAT: the preview is one table in the new order with the previous

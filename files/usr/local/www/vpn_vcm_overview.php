@@ -238,8 +238,10 @@ uasort($entries, function ($a, $b) {
 });
 $types = array('ovpn' => 'OpenVPN', 'wg' => 'WireGuard');
 
+/* labels instead of coloured text: readable in the light and the dark theme */
 $badge = function ($cls, $text) use ($h) {
-	return '<span class="text-' . $cls . '">' . $h($text) . '</span>';
+	$cls = ($cls === 'muted') ? 'default' : $cls;
+	return '<span class="label label-' . $cls . '">' . $h($text) . '</span>';
 };
 ?>
 <?php if ($tunnels): ?>
@@ -260,7 +262,7 @@ $badge = function ($cls, $text) use ($h) {
 	if (empty($groups[$eid])) {
 		continue;
 	} ?>
-				<tr class="info"><th colspan="9"><?=$h(vcm_entry_name($e))?></th></tr>
+				<tr><th colspan="9" style="font-size: 1.1em; padding-top: 1em;"><?=$h(vcm_entry_name($e))?></th></tr>
 <?php	foreach ($types as $ty => $tyname):
 		if (empty($groups[$eid][$ty])) {
 			continue;
@@ -284,7 +286,8 @@ $badge = function ($cls, $text) use ($h) {
 			}
 			$gwst = array('online' => $badge('success', vcm_t('online')), 'down' => $badge('danger', vcm_t('down')),
 				'loss' => $badge('warning', vcm_t('packet loss')), 'delay' => $badge('warning', vcm_t('high latency')),
-				'unmonitored' => $badge('muted', vcm_t('online (not monitored)')), 'unknown' => $badge('muted', vcm_t('unknown')))[$s['gw_status']];
+				/* pfSense reports an unmonitored gateway as online; only say so when the tunnel is up */
+				'unmonitored' => ($s['tunnel'] === 'up') ? $badge('success', vcm_t('online (not monitored)')) : $badge('muted', vcm_t('not monitored')), 'unknown' => $badge('muted', vcm_t('unknown')))[$s['gw_status']];
 			if ($s['delay'] !== '') {
 				$gwst .= '<br><small>' . $h($s['delay'] . ' / ' . $s['loss']) . '</small>';
 			}
