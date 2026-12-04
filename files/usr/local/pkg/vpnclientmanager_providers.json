@@ -152,7 +152,7 @@
       "endpoint_domains": ["privado.io", "privadovpn.com"],
       "key_validity_days": null,
       "expiry_date_in_config": false,
-      "note": "WireGuard and OpenVPN files under Control Panel > Manual Configuration.",
+      "note": "WireGuard and OpenVPN files under Control Panel > Manual Configuration. For OpenVPN leave \"Scramble\" unticked: the OpenVPN of pfSense does not support it.",
       "confidence": "community",
       "sources": ["https://www.tp-link.com/support/faq/4466"]
     },

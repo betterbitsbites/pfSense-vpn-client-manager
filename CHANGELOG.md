@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.3 – 2026-12-04
+
+- Import: OpenVPN files with "Scramble" (XOR obfuscation, e.g. PrivadoVPN)
+  are rejected with a clear reason. The OpenVPN of pfSense does not support
+  it; before, the directive was only dropped with a note and the tunnel
+  would never have connected. Provider note for Privado says so.
+
 ## 0.6.2 – 2026-12-04
 
 - Labels (states, actions, marks) on all pages of the package are larger

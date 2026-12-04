@@ -496,6 +496,7 @@ function vcm_dict_de() {
 		'These interfaces of the last choice no longer exist and were removed: %s' => 'Diese Interfaces der letzten Wahl gibt es nicht mehr, sie wurden entfernt: %s',
 		'These parts were changed outside the package. Choose per part: keep the manual version (only the changed fields stay, everything else is updated from the file) or create the part again by the scheme.' => 'Diese Teile wurden außerhalb des Pakets geändert. Pro Teil wählen: manuelle Version behalten (nur die geänderten Felder bleiben, alles andere wird aus der Datei aktualisiert) oder den Teil wieder nach Schema anlegen.',
 		'These tunnels are left out because they are still in use or cannot be changed:' => 'Diese Tunnel werden ausgelassen, weil sie noch benutzt werden oder nicht geändert werden können:',
+		'This file uses Scramble (XOR obfuscation of OpenVPN). The OpenVPN of pfSense does not support it, the tunnel would never connect. Download the configuration without Scramble (usually also another port, e.g. 1194).' => 'Diese Datei nutzt Scramble (XOR-Verschleierung von OpenVPN). Das OpenVPN der pfSense unterstützt das nicht, der Tunnel würde nie verbinden. Die Konfiguration ohne Scramble herunterladen (meist auch ein anderer Port, z. B. 1194).',
 		'This import no longer exists or has expired. Please upload the files again.' => 'Dieser Import existiert nicht mehr oder ist abgelaufen. Bitte die Dateien erneut hochladen.',
 		'This list URL is already there.' => 'Diese Listen-URL ist schon eingetragen.',
 		'this package' => 'dieses Paket',

@@ -252,6 +252,7 @@ function vcm_parse_ovpn($text, $aux = array()) {
 		'tran-window', 'explicit-exit-notify', 'sndbuf', 'rcvbuf', 'txqueuelen', 'mute-replay-warnings',
 		'replay-window', 'remote-cert-ku', 'remote-cert-eku', 'ns-cert-type', 'float', 'persist-remote-ip');
 	$ign = $drop = array();
+	$scramble = false;
 	$blocks = array();
 	$lines = array();
 	$in = null;
@@ -349,6 +350,10 @@ function vcm_parse_ovpn($text, $aux = array()) {
 				$r['cipher'] = $arg;
 			}
 			break;
+		case 'scramble':
+			/* XOR obfuscation (e.g. Privado "Scramble"): needs a patched OpenVPN */
+			$scramble = true;
+			break;
 		default:
 			if (in_array($d, $silent, true)) {
 				break;
@@ -363,6 +368,9 @@ function vcm_parse_ovpn($text, $aux = array()) {
 			}
 			$r['custom'][] = $t;
 		}
+	}
+	if ($scramble) {
+		$r['errors'][] = vcm_t('This file uses Scramble (XOR obfuscation of OpenVPN). The OpenVPN of pfSense does not support it, the tunnel would never connect. Download the configuration without Scramble (usually also another port, e.g. 1194).');
 	}
 	/* one note per kind, each directive named once */
 	if ($ign) {
