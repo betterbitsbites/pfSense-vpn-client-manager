@@ -66,7 +66,7 @@ if (!$report['vlans']) {
 	</div>
 </div>
 <?php endif; ?>
-<p class="help-block"><?=vcm_t('The leak check only reads the configuration and changes nothing. It checks IPv4; WAN interfaces found: %s.', $report['wans'] ? implode(', ', array_map('vcm_if_label', $report['wans'])) : '–')?>
+<p class="help-block"><?=vcm_t('The leak check only reads the configuration and changes nothing. It checks IPv4; WAN interfaces found: %s.', $h($report['wans'] ? implode(', ', array_map('vcm_if_label', $report['wans'])) : '–'))?>
 	<i class="fa-solid fa-circle" style="color: #5cb85c"></i> <?=vcm_t('green: no leak found')?> &nbsp;
 	<i class="fa-solid fa-circle" style="color: #f0ad4e"></i> <?=vcm_t('yellow: protection incomplete')?> &nbsp;
 	<i class="fa-solid fa-circle" style="color: #d9534f"></i> <?=vcm_t('red: traffic can leave over WAN when a tunnel is down')?></p>

@@ -5,6 +5,7 @@ $bad = '/PHP (Warning|Notice|Fatal|Deprecated)|Warning:|Notice:|Fatal error|Depr
 $o = render_page('vpn_vcm_leak.php', array(), array(), $GLOBALS['config']);
 check(!preg_match($bad, $o) && strpos($o, vcm_t('No VPN networks found: no tunnel has outbound NAT rules and no firewall rule uses a VPN gateway.')) !== false, 'no tunnels: info');
 vcm_test_two_tunnels();
+config_set_path('interfaces/wan/enable', '');
 $o = render_page('vpn_vcm_leak.php', array(), array(), $GLOBALS['config']);
 check(!preg_match($bad, $o), 'renders');
 check(preg_match('/vcm-light-red.*LAN/s', $o) === 1 && strpos($o, 'IOT') !== false, 'networks with traffic light');

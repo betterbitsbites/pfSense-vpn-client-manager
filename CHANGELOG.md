@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.8.0 – 2026-12-05
+
+Phase 8: leak check v1.
+
+- New tab *Leak check*: for every network sent through a VPN tunnel a
+  traffic light with reasons, whether its traffic can leave over WAN when the
+  tunnel is down. Read only, every finding names where to fix it.
+- Checks: "Skip rules when gateway is down" set; no outbound NAT on WAN for
+  the network (automatic and hybrid mode, manual rules, "Do not NAT" rules
+  that cover the whole network); a firewall rule sends the network to a VPN
+  gateway; no gateway group of a VPN rule falls back to a non-VPN gateway;
+  every VPN rule sets a tag that an active floating block rule drops going
+  out on every WAN; a note when the network has IPv6 (only IPv4 goes through
+  the tunnels).
+- WAN interfaces: enabled interfaces with a dynamic address, a gateway set on
+  the interface, or the IPv4 default gateway.
+
 ## 0.7.9 – 2026-12-04
 
 - Fix: a tunnel whose interface was already removed by hand could not be

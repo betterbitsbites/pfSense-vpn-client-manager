@@ -44,21 +44,54 @@ function vcm_leak_vpn_gateway($gw) {
 	return false;
 }
 
-/* Interface keys with an upstream gateway that are not VPN tunnels */
+/* Non-VPN members of gateway group $gw (a failover target when the tunnel is down); [] for a plain gateway */
+function vcm_leak_group_fallback($gw) {
+	$vpn = vcm_leak_tunnel_gateways();
+	$out = array();
+	foreach ((array)config_get_path('gateways/gateway_group', array()) as $g) {
+		if (($g['name'] ?? '') !== (string)$gw) {
+			continue;
+		}
+		foreach ((array)($g['item'] ?? array()) as $item) {
+			$m = explode('|', (string)$item)[0];
+			if ($m !== '' && !in_array($m, $vpn, true)) {
+				$out[] = $m;
+			}
+		}
+	}
+	return array_values(array_unique($out));
+}
+
+/*
+ * Enabled interface keys with an upstream IPv4 gateway that are not VPN or
+ * other tunnels: dynamic address, a gateway set on the interface, or the
+ * interface of the IPv4 default gateway (or a member of the default group).
+ * A gateway only for a static route does not make an interface a WAN.
+ */
 function vcm_leak_wans() {
 	$tun_ifs = array();
 	foreach (vcm_tunnels() as $t) {
 		$tun_ifs[] = (string)($t['if_key'] ?? '');
 	}
+	$def = (string)config_get_path('gateways/defaultgw4', '');
+	$defs = array($def);
+	foreach ((array)config_get_path('gateways/gateway_group', array()) as $g) {
+		if (($g['name'] ?? '') === $def) {
+			foreach ((array)($g['item'] ?? array()) as $item) {
+				$defs[] = explode('|', (string)$item)[0];
+			}
+		}
+	}
 	$gw_ifs = array();
 	foreach ((array)config_get_path('gateways/gateway_item', array()) as $g) {
-		if (is_array($g)) {
+		if (is_array($g) && ($g['ipprotocol'] ?? 'inet') !== 'inet6' && in_array((string)($g['name'] ?? ''), $defs, true)) {
 			$gw_ifs[] = (string)($g['interface'] ?? '');
 		}
 	}
 	$out = array();
 	foreach ((array)config_get_path('interfaces', array()) as $k => $i) {
-		if (!is_array($i) || in_array($k, $tun_ifs, true) || preg_match('/^(ovpn[cs]\d+|tun_wg\d+|wg\d+)$/', (string)($i['if'] ?? ''))) {
+		if (!is_array($i) || !isset($i['enable']) || in_array($k, $tun_ifs, true) ||
+		    preg_match('/^(ovpn[cs]\d+|tun_wg\d+|wg\d+|ipsec\d+|gif\d+|gre\d+)$/', (string)($i['if'] ?? ''))) {
 			continue;
 		}
 		$dyn = in_array((string)($i['ipaddr'] ?? ''), array('dhcp', 'pppoe', 'pptp', 'l2tp', 'ppp'), true);
@@ -130,7 +163,11 @@ function vcm_leak_nat_on_wan($vlan, $wan) {
 			continue;
 		}
 		if (isset($r['nonat'])) {
-			return null;
+			if (vcm_leak_nonat_covers($r, $vlan)) {
+				return null;
+			}
+			/* only part of the traffic is exempt: later rules still decide for the rest */
+			continue;
 		}
 		$d = trim((string)($r['descr'] ?? ''));
 		return vcm_t('outbound NAT rule "%1$s" on %2$s', ($d !== '') ? $d : '#' . ($i + 1), vcm_if_label($wan));
@@ -138,15 +175,64 @@ function vcm_leak_nat_on_wan($vlan, $wan) {
 	return ($mode === 'hybrid') ? vcm_t('outbound NAT is hybrid: the automatic rules of pfSense translate this network on %s', vcm_if_label($wan)) : null;
 }
 
-/* Is there an active floating block/reject rule for packets tagged $tag going out on $wan? */
+/* Is an address/network field "any" (not inverted)? */
+function vcm_leak_is_any($f) {
+	return !is_array($f) || (!isset($f['not']) && (isset($f['any']) || ($f['network'] ?? '') === 'any' ||
+		(($f['network'] ?? '') === '' && ($f['address'] ?? '') === '')));
+}
+
+/* Does "Do not NAT" rule $r exempt all IPv4 traffic of network $vlan? */
+function vcm_leak_nonat_covers($r, $vlan) {
+	$src = $r['source'] ?? null;
+	if (is_array($src) && isset($src['not'])) {
+		return false;
+	}
+	if (!vcm_leak_is_any($r['destination'] ?? null) || !in_array((string)($r['protocol'] ?? ''), array('', 'any'), true) ||
+	    (string)($r['dstport'] ?? '') !== '' || (string)($r['sourceport'] ?? '') !== '' ||
+	    !in_array((string)($r['ipprotocol'] ?? ''), array('', 'inet', 'inet46'), true)) {
+		return false;
+	}
+	if (vcm_leak_is_any($src) || (string)($src['network'] ?? '') === $vlan) {
+		return true;
+	}
+	$have = vcm_nat_source_cidrs($src);
+	$need = vcm_nat_source_cidrs(array('network' => $vlan));
+	if ($have === 'any' || $need === 'any') {
+		return false;
+	}
+	foreach ($need as $n) {
+		$q = vcm_cidr_parse($n);
+		$in = false;
+		foreach ($have as $hc) {
+			$p = vcm_cidr_parse($hc);
+			$mask = ($p[1] === 0) ? 0 : ((0xFFFFFFFF << (32 - $p[1])) & 0xFFFFFFFF);
+			if ($p[1] <= $q[1] && ($p[0] & $mask) === ($q[0] & $mask)) {
+				$in = true;
+			}
+		}
+		if (!$in) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/* Is there an active floating block/reject rule for all IPv4 packets tagged $tag going out on $wan? */
 function vcm_leak_tag_blocked($tag, $wan) {
 	foreach ((array)config_get_path('filter/rule', array()) as $r) {
 		if (is_array($r) && !isset($r['disabled']) && !empty($r['floating']) &&
 		    in_array((string)($r['type'] ?? ''), array('block', 'reject'), true) &&
 		    in_array((string)($r['direction'] ?? ''), array('', 'any', 'out'), true) &&
-		    (string)($r['tagged'] ?? '') === $tag &&
-		    in_array($wan, explode(',', (string)($r['interface'] ?? '')), true)) {
-			return true;
+		    (string)($r['tagged'] ?? '') === $tag && !isset($r['nottagged']) &&
+		    in_array((string)($r['ipprotocol'] ?? ''), array('', 'inet', 'inet46'), true) &&
+		    in_array((string)($r['protocol'] ?? ''), array('', 'any'), true) &&
+		    vcm_leak_is_any($r['source'] ?? null) && vcm_leak_is_any($r['destination'] ?? null) &&
+		    (string)($r['sched'] ?? '') === '') {
+			foreach (explode(',', (string)($r['interface'] ?? '')) as $i) {
+				if ($i !== '' && in_array($wan, vcm_nat_target_set($i), true)) {
+					return true;
+				}
+			}
 		}
 	}
 	return false;
@@ -194,6 +280,16 @@ function vcm_leak_report() {
 				vcm_t('Firewall > Rules: set a VPN gateway or gateway group in the rules of this network.'));
 		} else {
 			$checks[] = vcm_leak_check('policy', 'ok', vcm_t('%d firewall rule(s) send traffic of this network to a VPN gateway.', count($rules)));
+			$fb = array();
+			foreach ($rules as $r) {
+				foreach (vcm_leak_group_fallback($r['gateway'] ?? '') as $m) {
+					$fb[] = vcm_t('gateway group "%1$s" falls back to %2$s', (string)$r['gateway'], $m);
+				}
+			}
+			if ($fb) {
+				$checks[] = vcm_leak_check('policy_fallback', 'bad', vcm_t('When the tunnels are down, traffic is sent without VPN: %s.', implode('; ', array_unique($fb))),
+					vcm_t('System > Routing > Gateway Groups: keep only VPN gateways in groups used by VPN rules.'));
+			}
 			if ($wans) {
 				$miss = array();
 				foreach ($rules as $i => $r) {

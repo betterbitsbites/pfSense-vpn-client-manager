@@ -32,6 +32,7 @@
 | `skip_rules` | global, in jedem VLAN | bad | `system/skip_rules_gw_down` nicht gesetzt |
 | `nat_wan` | pro VLAN × WAN | bad | Modus automatic (oder leer): immer. Hybrid: erste passende manuelle Regel auf dem WAN macht NAT, oder keine passt (dann die Automatik). Manuell: erste passende Regel macht NAT. Disabled: ok. „Passend“ = aktiv, Ziel-Interface umfasst das WAN (`vcm_nat_target_set`), Quelle überlappt das VLAN (`vcm_nat_sources_overlap`); `nonat` = sicher |
 | `policy` | pro VLAN | warn | keine aktive Regel auf dem VLAN schickt Verkehr an ein VPN-Gateway |
+| `policy_fallback` | pro VLAN | bad | eine VPN-Regel benutzt eine Gateway-Gruppe mit Nicht-VPN-Mitglied (Failover auf WAN) |
 | `tag_block` | pro VLAN | warn | eine VPN-Regel des VLANs setzt kein `tag`, oder für ein Tag fehlt auf einem WAN eine aktive Floating-Regel `block`/`reject`, Richtung `out`/`any`/leer, `tagged` = Tag |
 | `ipv6` | pro VLAN | warn | VLAN hat IPv6 (`ipaddrv6` gesetzt) |
 
@@ -76,3 +77,11 @@ CHANGELOG, READMEs (Leak-Check), CLAUDE.md-Tabelle (neue Dateien), Roadmap ✓, 
 - [ ] „Skip rules when gateway is down“ aus → alle VLANs rot mit Begründung; einschalten → Punkt verschwindet (Bericht vor/nach).
 - [ ] Outbound-NAT hybrid → `nat_wan` rot; auf manuell und WAN-Regel für ein VLAN löschen → grün für dieses VLAN.
 - [ ] Tag in der VPN-Regel setzen + Floating-Block auf WAN mit „tagged“ → `tag_block` OK.
+
+## Nach dem Review (umgesetzt)
+
+- `nonat` zählt nur, wenn die Regel das ganze Netz abdeckt (Quelle any/Interface/umfassendes Netz, nicht invertiert, Ziel any, kein Protokoll/Port, IPv4).
+- Floating-Sperre zählt nur ohne `nottagged`, für IPv4, ohne Protokoll-, Quell-/Ziel-Einschränkung und Zeitplan; Interface-Gruppen werden aufgelöst.
+- WAN: nur aktivierte Interfaces; Gateway-Eintrag macht ein Interface nur zum WAN, wenn er das IPv4-Standard-Gateway (oder Mitglied der Standard-Gruppe) ist; ipsec/gif/gre ausgenommen.
+- Gateway-Gruppe mit Nicht-VPN-Mitglied: `policy_fallback` (bad).
+- Zurückgestellt: eigene NAT-Regeln, die deaktiviert sind, machen ein Netz trotzdem zum VPN-Netz (`vcm_tunnel_nat_vlans`).

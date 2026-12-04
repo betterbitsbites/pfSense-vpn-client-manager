@@ -2,6 +2,7 @@
 require_once(__DIR__ . '/_boot.php');
 /* Leak check v1: report per VPN VLAN, read only */
 vcm_test_two_tunnels();
+config_set_path('interfaces/wan/enable', '');
 $t1 = vcm_tunnel('t1');
 $base = $GLOBALS['config'];
 $lvl = function ($r, $vlan, $id) {
