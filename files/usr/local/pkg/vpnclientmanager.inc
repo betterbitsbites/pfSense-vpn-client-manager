@@ -20,6 +20,7 @@ require_once('/usr/local/pkg/vpnclientmanager_actions.inc');
 require_once('/usr/local/pkg/vpnclientmanager_pool.inc');
 require_once('/usr/local/pkg/vpnclientmanager_soll.inc');
 require_once('/usr/local/pkg/vpnclientmanager_creds.inc');
+require_once('/usr/local/pkg/vpnclientmanager_leak.inc');
 
 const VCM_VERSION = '0.7.9';
 const VCM_CFG = 'installedpackages/vpnclientmanager';

@@ -3,6 +3,7 @@
 pkg/vpnclientmanager_i18n.inc
 pkg/vpnclientmanager.inc
 pkg/vpnclientmanager_import.inc
+pkg/vpnclientmanager_leak.inc
 pkg/vpnclientmanager_creds.inc
 pkg/vpnclientmanager_soll.inc
 pkg/vpnclientmanager_cron.php
@@ -17,6 +18,7 @@ pkg/vpnclientmanager_locations.inc
 pkg/vpnclientmanager_providers.json
 pkg/vpnclientmanager.xml
 www/vpn_vcm_import.php
+www/vpn_vcm_leak.php
 www/vpn_vcm_natclean.php
 www/vpn_vcm_overview.php
 www/vpn_vcm_pool.php
