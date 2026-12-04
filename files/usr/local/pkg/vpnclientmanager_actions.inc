@@ -539,6 +539,9 @@ function vcm_natclean_plan($choices) {
 	$plan['before'] = $rules;
 	$work = array();
 	foreach ($rules as $i => $r) {
+		/* helper fields for the preview (vcm_*), removed before writing */
+		$r['vcm_from'] = $i;
+		$r['vcm_old_source'] = $r['source'] ?? null;
 		$o = vcm_nat_source_options($r);
 		if ($o['exact'] !== null) {
 			$r['source'] = array('network' => $o['exact']);
@@ -579,15 +582,24 @@ function vcm_natclean_plan($choices) {
 	if ($plan['errors']) {
 		return $plan;
 	}
+	foreach ($work as $wi => $r) {
+		$work[$wi]['vcm_w'] = $wi;
+	}
 	$s = vcm_nat_sort_all($work, vcm_interface_order());
 	$after = $s['rules'];
 	$plan['held'] = array();
-	foreach ($s['held'] as $wi) {
-		$plan['held'][] = array_search($work[$wi], $after, true);
+	foreach ($after as $pos => $r) {
+		if (in_array($r['vcm_w'], $s['held'], true)) {
+			$plan['held'][] = $pos;
+		}
 	}
 	$plan['after'] = $after;
 	$clean = array_map(function ($r) {
-		unset($r['vcm_changed']);
+		foreach (array_keys($r) as $k) {
+			if (strpos((string)$k, 'vcm_') === 0) {
+				unset($r[$k]);
+			}
+		}
 		return $r;
 	}, $after);
 	if ($clean === $rules) {

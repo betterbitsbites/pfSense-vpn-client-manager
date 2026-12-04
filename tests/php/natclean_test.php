@@ -73,3 +73,19 @@ $o = render_page('vpn_vcm_natclean.php', array(), array(), $cfg, array('VCM_LANG
 check(!preg_match($bad, $o), 'german page');
 $o = render_page('vpn_vcm_overview.php', array(), array(), $cfg);
 check(strpos($o, 'vpn_vcm_natclean.php') !== false, 'button in overview');
+
+// 0.4.2: only rules that really wait behind a rule count as kept back (no cascade)
+$s = vcm_nat_sort_all(array(r('opt5', 'any', false, 'x'), r('opt5', 'lan', true, 'y'), r('wan', 'lan', true, 'a'), r('wan', 'opt1', true, 'b')), $order);
+check(implode('', array_column($s['rules'], 'descr')) === 'abxy', 'order with one dependency (got ' . implode('', array_column($s['rules'], 'descr')) . ')');
+check($s['held'] === array(1), 'only the rule behind a dependency is kept back (got ' . json_encode($s['held']) . ')');
+
+// 0.4.2: one readable table: new order, previous position, old → new source, labels instead of row colours
+config_set_path('nat/outbound/rule', array(r('wan', 'any', false, 'anyrule'), r('wan', '10.0.10.0/24', true, 'exactrule'), r('opt5', 'lan', true, 'vpnrule')));
+$o = render_page('vpn_vcm_natclean.php', array(), array(), $GLOBALS['config']);
+check(!preg_match($bad, $o) && substr_count($o, '<table') === 1, 'one table only');
+check(strpos($o, 'class="warning"') === false && strpos($o, 'class="info"') === false, 'no coloured rows (unreadable in the dark theme)');
+check(preg_match('/<td>1<\/td><td>3<\/td>/', $o) === 1, 'new position 1 shows previous position 3');
+check(strpos($o, '10.0.10.0/24 → LAN subnets') !== false, 'changed source shown old → new');
+check(strpos($o, 'label-warning') !== false && strpos($o, 'label-info') !== false, 'kept back and source changed as labels');
+$p = vcm_natclean_plan(array());
+check(!preg_match('/"vcm_/', json_encode($p['paths'])), 'no helper fields written to the config');

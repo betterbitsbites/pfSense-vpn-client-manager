@@ -68,8 +68,7 @@ if ($mode === 'automatic' || $mode === '' || $mode === 'disabled') {
 $ifl = function ($k) use ($h) {
 	return $h(vcm_if_label($k));
 };
-$src = function ($r) use ($h) {
-	$s = $r['source'] ?? array();
+$src = function ($s) use ($h) {
 	if (!is_array($s) || isset($s['any']) || ($s['network'] ?? '') === 'any') {
 		return '*';
 	}
@@ -77,14 +76,26 @@ $src = function ($r) use ($h) {
 	$txt = (config_get_path("interfaces/{$n}") !== null) ? vcm_t('%s subnets', vcm_if_label($n)) : $n;
 	return (isset($s['not']) ? '! ' : '') . $h($txt);
 };
-$table = function ($rules, $mark = array(), $held = array()) use ($h, $ifl, $src) {
-	$o = '<table class="table table-condensed table-striped"><thead><tr><th>#</th><th>' . vcm_t('Interface') . '</th><th>' . vcm_t('Source') .
-		'</th><th>' . vcm_t('Port') . '</th><th>' . vcm_t('Description') . '</th></tr></thead><tbody>';
+/* one table in the new order; labels instead of row colours (readable in every theme) */
+$table = function ($rules, $held) use ($h, $ifl, $src) {
+	$o = '<table class="table table-condensed table-striped table-hover"><thead><tr><th>#</th><th>' . vcm_t('previously') . '</th><th>' . vcm_t('Interface') .
+		'</th><th>' . vcm_t('Source') . '</th><th>' . vcm_t('Port') . '</th><th>' . vcm_t('Description') . '</th><th></th></tr></thead><tbody>';
 	foreach ($rules as $i => $r) {
-		$cls = in_array($i, $held, true) ? ' class="warning"' : (!empty($r['vcm_changed']) ? ' class="info"' : '');
-		$o .= '<tr' . $cls . '><td>' . ($i + 1) . (isset($r['disabled']) ? ' <small>(' . vcm_t('off') . ')</small>' : '') . '</td><td>' . $ifl($r['interface'] ?? '') .
-			'</td><td>' . $src($r) . '</td><td>' . $h((string)($r['dstport'] ?? '*')) . (isset($r['staticnatport']) ? ' <small>' . vcm_t('static port') . '</small>' : '') .
-			'</td><td>' . $h((string)($r['descr'] ?? '')) . '</td></tr>';
+		$from = (int)($r['vcm_from'] ?? $i);
+		$s = $src($r['source'] ?? null);
+		$old = $src($r['vcm_old_source'] ?? ($r['source'] ?? null));
+		$marks = '';
+		if (!empty($r['vcm_changed'])) {
+			$s = $old . ' → ' . $s;
+			$marks .= ' <span class="label label-info">' . vcm_t('source changed') . '</span>';
+		}
+		if (in_array($i, $held, true)) {
+			$marks .= ' <span class="label label-warning">' . vcm_t('kept back so that nothing changes') . '</span>';
+		}
+		$o .= '<tr><td>' . ($i + 1) . '</td><td>' . (($from !== $i) ? ($from + 1) : '<span class="text-muted">' . ($from + 1) . '</span>') .
+			(isset($r['disabled']) ? ' <small>(' . vcm_t('off') . ')</small>' : '') . '</td><td>' . $ifl($r['interface'] ?? '') .
+			'</td><td>' . $s . '</td><td>' . $h((string)($r['dstport'] ?? '*')) . (isset($r['staticnatport']) ? ' <small>' . vcm_t('static port') . '</small>' : '') .
+			'</td><td>' . $h((string)($r['descr'] ?? '')) . '</td><td>' . $marks . '</td></tr>';
 	}
 	return $o . '</tbody></table>';
 };
@@ -127,10 +138,16 @@ $table = function ($rules, $mark = array(), $held = array()) use ($h, $ifl, $src
 	<div class="panel-body table-responsive">
 		<p><?=vcm_t('Order: by source in the order of the interfaces, ISAKMP/static port rules first, then WAN before the other targets. Rules whose order matters (same target, overlapping sources) keep their order.')?></p>
 		<p><span class="label label-info"><?=vcm_t('source changed')?></span> <span class="label label-warning"><?=vcm_t('kept back so that nothing changes')?></span></p>
-		<div class="row">
-			<div class="col-md-6"><h4><?=vcm_t('Before')?></h4><?=$table($plan['before'])?></div>
-			<div class="col-md-6"><h4><?=vcm_t('After')?></h4><?=$table($plan['after'], array(), $plan['held'])?></div>
-		</div>
+<?php
+$moved = 0;
+$changed = 0;
+foreach ($plan['after'] as $i => $r) {
+	$moved += ((int)($r['vcm_from'] ?? $i) !== $i) ? 1 : 0;
+	$changed += !empty($r['vcm_changed']) ? 1 : 0;
+}
+?>
+		<p><strong><?=$h(vcm_t('%1$d of %2$d rules move, %3$d sources change, %4$d rules are kept back.', $moved, count($plan['after']), $changed, count($plan['held'])))?></strong></p>
+		<?=$table($plan['after'], $plan['held'])?>
 	</div>
 </div>
 <?php endif; ?>

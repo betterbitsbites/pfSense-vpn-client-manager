@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.2 – 2026-12-04
+
+- Tidy up NAT: the preview is one table in the new order with the previous
+  position, "old → new" for changed sources and labels for "source changed"
+  and "kept back"; coloured rows were unreadable in the dark theme and two
+  tables side by side overlapped. A summary line counts moved, changed and
+  kept-back rules.
+- Tidy up NAT: only rules that really have to stay behind another rule are
+  marked "kept back"; before, one moved rule marked every rule after it.
+
 ## 0.4.1 – 2026-12-04
 
 - Default gateway name template is now `GWV4_{T}VPN{LOC}_{SHORT}` (e.g.

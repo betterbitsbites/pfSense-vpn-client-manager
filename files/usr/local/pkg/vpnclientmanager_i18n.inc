@@ -52,6 +52,7 @@ function vcm_dict_de() {
 	$d = array(
 		'"Create" saves your inputs and shows the list of changes; nothing is changed before you confirm it.' => '„Anlegen“ übernimmt die Eingaben und zeigt die Liste der Änderungen; geändert wird erst nach deiner Bestätigung.',
 		'"Leave unchanged" keeps exactly what the rule matches today.' => '„Unverändert lassen“ behält genau das, was die Regel heute trifft.',
+		'%1$d of %2$d rules move, %3$d sources change, %4$d rules are kept back.' => '%1$d von %2$d Regeln wandern, %3$d Sources ändern sich, %4$d Regeln werden zurückgehalten.',
 		'%1$s cannot be deactivated: %2$s' => '%1$s kann nicht deaktiviert werden: %2$s',
 		'%1$s is longer than %2$d characters.' => '%1$s ist länger als %2$d Zeichen.',
 		'%1$s was left out: %2$s' => '%1$s wurde ausgelassen: %2$s',
@@ -323,6 +324,7 @@ function vcm_dict_de() {
 		'PresharedKey is not a valid WireGuard key.' => 'PresharedKey ist kein gültiger WireGuard-Schlüssel.',
 		'Preview' => 'Vorschau',
 		'Preview for %s (%d servers)' => 'Vorschau für %s (%d Server)',
+		'previously' => 'bisher',
 		'PrivateKey is missing or not a valid WireGuard key.' => 'PrivateKey fehlt oder ist kein gültiger WireGuard-Schlüssel.',
 		'Provider' => 'Anbieter',
 		'Provider %s deleted.' => 'Anbieter %s gelöscht.',

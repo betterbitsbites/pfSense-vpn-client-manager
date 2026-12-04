@@ -191,8 +191,8 @@ function vcm_nat_mode_error() {
  * do: a rule stays behind every earlier rule with the same target interface
  * whose source overlaps (first match wins per interface). Kahn's algorithm,
  * taking the free rule with the smallest key (ties: original position).
- * Returns array(rules, held => original indexes whose place differs from
- * the plain sort).
+ * Returns array(rules, held => original indexes of rules kept behind an
+ * earlier rule that would otherwise come after them).
  */
 function vcm_nat_sort_all($rules, $order) {
 	$rules = array_values($rules);
@@ -229,16 +229,16 @@ function vcm_nat_sort_all($rules, $order) {
 			}
 		}
 	}
-	$plain = range(0, $n - 1);
-	usort($plain, function ($a, $b) use ($key) {
-		return ($key[$a] <=> $key[$b]) ?: ($a <=> $b);
-	});
+	/* kept back: a rule that has to stay behind an earlier rule with a larger key */
 	$held = array();
-	foreach ($done as $pos => $i) {
-		if ($plain[$pos] !== $i) {
-			$held[] = $i;
+	for ($i = 0; $i < $n; $i++) {
+		foreach ($succ[$i] as $j) {
+			if ($key[$i] > $key[$j]) {
+				$held[$j] = $j;
+			}
 		}
 	}
+	$held = array_values($held);
 	sort($held);
 	return array('rules' => array_map(function ($i) use ($rules) {
 		return $rules[$i];
