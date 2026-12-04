@@ -65,38 +65,87 @@ function vcm_nat_sort_key($rule, $order) {
 }
 
 /* "a.b.c.d/n" of a source, 'any', or '' if unknown */
-function vcm_nat_source_cidr($source) {
-	if (!is_array($source) || isset($source['any'])) {
+
+/* Can two rule sources match the same packet? Unknown values count as overlapping. */
+/* Virtual IP subnets on interface $ifk: list of IPv4 CIDRs, null if one is not IPv4 */
+function vcm_interface_vip_subnets($ifk) {
+	$out = array();
+	foreach ((array)config_get_path('virtualip/vip', array()) as $v) {
+		if (($v['interface'] ?? '') !== $ifk) {
+			continue;
+		}
+		$c = vcm_cidr_parse(($v['subnet'] ?? '') . '/' . ($v['subnet_bits'] ?? '32'));
+		if ($c === null) {
+			return null;
+		}
+		$out[] = long2ip($c[0]) . '/' . $c[1];
+	}
+	return $out;
+}
+
+/*
+ * Networks a NAT source can match: list of IPv4 CIDRs, or 'any' when unknown
+ * (any, inverted, alias, interface address, IPv6, interface without static
+ * subnet). An interface source includes the subnets of its virtual IPs.
+ */
+function vcm_nat_source_cidrs($source) {
+	if (!is_array($source) || isset($source['any']) || isset($source['not'])) {
 		return 'any';
 	}
 	$n = (string)($source['network'] ?? ($source['address'] ?? ''));
 	$subs = vcm_interface_subnets();
 	if (isset($subs[$n])) {
-		return $subs[$n];
+		$vips = vcm_interface_vip_subnets($n);
+		return ($vips === null) ? 'any' : array_merge(array($subs[$n]), $vips);
 	}
 	if (filter_var($n, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-		return "$n/32";
+		$n .= '/32';
 	}
-	return preg_match('#^\d+\.\d+\.\d+\.\d+/\d+$#', $n) ? $n : $n;
+	return (vcm_cidr_parse($n) === null) ? 'any' : array($n);
 }
 
-/* Can two rule sources match the same packet? Unknown values count as overlapping. */
 function vcm_nat_sources_overlap($a, $b) {
-	/* inverted sources match almost everything */
-	if ((is_array($a) && isset($a['not'])) || (is_array($b) && isset($b['not']))) {
+	$x = vcm_nat_source_cidrs($a);
+	$y = vcm_nat_source_cidrs($b);
+	if ($x === 'any' || $y === 'any') {
 		return true;
 	}
-	$x = vcm_nat_source_cidr($a);
-	$y = vcm_nat_source_cidr($b);
-	if ($x === 'any' || $y === 'any' || $x === $y) {
-		return true;
+	foreach ($x as $cx) {
+		foreach ($y as $cy) {
+			$p = vcm_cidr_parse($cx);
+			$q = vcm_cidr_parse($cy);
+			$bits = min($p[1], $q[1]);
+			$mask = ($bits === 0) ? 0 : ((0xFFFFFFFF << (32 - $bits)) & 0xFFFFFFFF);
+			if (($p[0] & $mask) === ($q[0] & $mask)) {
+				return true;
+			}
+		}
 	}
-	if (!preg_match('#^(\d+\.\d+\.\d+\.\d+)/(\d+)$#', $x, $m1) || !preg_match('#^(\d+\.\d+\.\d+\.\d+)/(\d+)$#', $y, $m2)) {
-		return true;
+	return false;
+}
+
+/* Interfaces a NAT target can stand for: itself, the members of a group, ovpn interfaces for "openvpn" */
+function vcm_nat_target_set($t) {
+	$t = (string)$t;
+	$set = array($t);
+	foreach ((array)config_get_path('ifgroups/ifgroupentry', array()) as $g) {
+		if (($g['ifname'] ?? '') === $t) {
+			$set = array_merge($set, preg_split('/[\s,]+/', (string)($g['members'] ?? ''), -1, PREG_SPLIT_NO_EMPTY));
+		}
 	}
-	$bits = min((int)$m1[2], (int)$m2[2]);
-	$mask = ($bits === 0) ? 0 : ((0xFFFFFFFF << (32 - $bits)) & 0xFFFFFFFF);
-	return (ip2long($m1[1]) & $mask) === (ip2long($m2[1]) & $mask);
+	if ($t === 'openvpn') {
+		foreach ((array)config_get_path('interfaces', array()) as $k => $i) {
+			if (strpos((string)($i['if'] ?? ''), 'ovpn') === 0) {
+				$set[] = $k;
+			}
+		}
+	}
+	return $set;
+}
+
+/* Two NAT targets can apply to the same packets (same interface, or through a group) */
+function vcm_nat_targets_overlap($a, $b) {
+	return (bool)array_intersect(vcm_nat_target_set($a), vcm_nat_target_set($b));
 }
 
 /*
@@ -115,7 +164,7 @@ function vcm_nat_insert($rules, $new, $order) {
 			}
 		}
 		foreach ($rules as $i => $r) {
-			if (($r['interface'] ?? '') === $n['interface'] &&
+			if (vcm_nat_targets_overlap($r['interface'] ?? '', $n['interface']) &&
 			    vcm_nat_sources_overlap($r['source'] ?? null, $n['source'])) {
 				$pos = max($pos, $i + 1);
 			}
@@ -154,7 +203,7 @@ function vcm_nat_sort_all($rules, $order) {
 	for ($i = 0; $i < $n; $i++) {
 		$key[$i] = vcm_nat_sort_key($rules[$i], $order);
 		for ($j = $i + 1; $j < $n; $j++) {
-			if (($rules[$i]['interface'] ?? '') === ($rules[$j]['interface'] ?? '') &&
+			if (vcm_nat_targets_overlap($rules[$i]['interface'] ?? '', $rules[$j]['interface'] ?? '') &&
 			    vcm_nat_sources_overlap($rules[$i]['source'] ?? null, $rules[$j]['source'] ?? null)) {
 				$succ[$i][] = $j;
 				$in[$j]++;
@@ -207,9 +256,11 @@ function vcm_cidr_parse($c) {
 }
 
 /*
- * What the source of a rule could become: exact = interface whose subnet is
- * exactly the source network (host bits ignored), covered = interfaces whose
- * subnet lies inside it. Only for plain (not inverted) IPv4 networks.
+ * What the source of a rule could become: exact = enabled interface without
+ * virtual IPs whose subnet is exactly the source network (host bits ignored;
+ * converted without asking), covered = other enabled interfaces whose subnet
+ * lies inside it or equals it (offered as a choice: "<if> subnets" would also
+ * match their virtual IP subnets). Only for plain (not inverted) IPv4 networks.
  */
 function vcm_nat_source_options($rule) {
 	$res = array('exact' => null, 'covered' => array(), 'cidr' => '');
@@ -223,9 +274,14 @@ function vcm_nat_source_options($rule) {
 	}
 	$res['cidr'] = long2ip($net[0]) . '/' . $net[1];
 	foreach (vcm_interface_subnets() as $k => $sub) {
+		if (!isset(config_get_path("interfaces/{$k}", array())['enable'])) {
+			continue;
+		}
 		$x = vcm_cidr_parse($sub);
-		if ($x === $net) {
+		if ($x === $net && vcm_interface_vip_subnets($k) === array()) {
 			$res['exact'] = $k;
+		} elseif ($x === $net) {
+			$res['covered'][] = $k;
 		} elseif ($x[1] >= $net[1] && (($x[0] & (($net[1] === 0) ? 0 : ((0xFFFFFFFF << (32 - $net[1])) & 0xFFFFFFFF))) === $net[0])) {
 			$res['covered'][] = $k;
 		}

@@ -110,8 +110,14 @@ function vcm_action_plan($action, $tids, $opts = array()) {
 				vcm_tunnel_switch($plan, $st, $t, false);
 			}
 		} elseif ($action === 'enable') {
-			if (!vcm_owned($st, $t)['if']) {
+			$ow = vcm_owned($st, $t);
+			if (!$ow['if']) {
 				$why[] = vcm_t('The interface of this tunnel is missing or was changed outside the package.');
+			} elseif ($ow['tun'] === null) {
+				$why[] = ($t['type'] === 'wg') ? vcm_t('The WireGuard tunnel of this tunnel is missing or was changed outside the package.') :
+					vcm_t('The OpenVPN client of this tunnel is missing or was changed outside the package.');
+			} elseif ($ow['gw'] === null) {
+				$why[] = vcm_t('The gateway of this tunnel is missing or was changed outside the package.');
 			} elseif ($t['type'] === 'wg') {
 				$ip = explode('/', (string)($t['wg_address'] ?? ''))[0];
 				$others = array();
@@ -231,11 +237,23 @@ function vcm_tunnel_switch(&$plan, &$st, $t, $on) {
 	}
 	if ($o['tun'] !== null) {
 		if ($t['type'] === 'wg') {
+			/* the assigned tunnel stays enabled (the WireGuard package refuses to
+			   save a disabled assigned tunnel); its peers are switched instead */
+			$changed = false;
+			if (($st['wgt'][$o['tun']]['enabled'] ?? 'yes') !== 'yes') {
+				$st['wgt'][$o['tun']]['enabled'] = 'yes';
+				$changed = true;
+			}
 			$want = $on ? 'yes' : 'no';
-			if (($st['wgt'][$o['tun']]['enabled'] ?? 'yes') !== $want) {
-				$st['wgt'][$o['tun']]['enabled'] = $want;
+			foreach ($st['wgp'] as $k => $p) {
+				if (($p['tun'] ?? '') === $t['wg_name'] && ($p['enabled'] ?? 'yes') !== $want) {
+					$st['wgp'][$k]['enabled'] = $want;
+					$changed = true;
+				}
+			}
+			if ($changed) {
 				$plan['reload'][$on ? 'wg' : 'wg_down'][] = $t['wg_name'];
-				$ch('wg_tunnel', $t['wg_name']);
+				$ch('wg_peer', $t['wg_name']);
 			}
 		} elseif (isset($st['ovc'][$o['tun']]['disable']) === $on) {
 			if ($on) {
@@ -524,6 +542,7 @@ function vcm_natclean_plan($choices) {
 		$o = vcm_nat_source_options($r);
 		if ($o['exact'] !== null) {
 			$r['source'] = array('network' => $o['exact']);
+			$r['ipprotocol'] = (string)($r['ipprotocol'] ?? '') ?: 'inet';
 			$r['vcm_changed'] = true;
 			$plan['converted']++;
 			$work[] = $r;
@@ -536,6 +555,7 @@ function vcm_natclean_plan($choices) {
 				foreach ($o['covered'] as $k) {
 					$x = $r;
 					$x['source'] = array('network' => $k);
+					$x['ipprotocol'] = (string)($x['ipprotocol'] ?? '') ?: 'inet';
 					$x['vcm_changed'] = true;
 					$work[] = $x;
 				}
@@ -549,6 +569,7 @@ function vcm_natclean_plan($choices) {
 					continue;
 				}
 				$r['source'] = array('network' => $k);
+				$r['ipprotocol'] = (string)($r['ipprotocol'] ?? '') ?: 'inet';
 				$r['vcm_changed'] = true;
 				$plan['converted']++;
 			}

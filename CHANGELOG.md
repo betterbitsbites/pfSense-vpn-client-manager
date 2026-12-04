@@ -26,7 +26,19 @@ Phase 4: overview, actions, protection checks, NAT coverage, NAT cleanup.
   interfaces are listed under Settings.
 - Tidy up NAT: all outbound NAT rules in a fixed order without changing which
   rule matches first; exact interface subnets become "<interface> subnets";
-  wider networks can be kept, set to one interface or split.
+  wider networks can be kept, set to one interface or split. Converted rules
+  get address family IPv4, so they never start NATing IPv6; interfaces with
+  virtual IPs and disabled interfaces are only offered as a choice. Rules on
+  interface groups or "OpenVPN" count as the same target as their members.
+  Execute refuses if the rules changed since the preview.
+- WireGuard tunnels are switched on and off through their peer; the assigned
+  tunnel itself stays enabled (the WireGuard package does not allow saving a
+  disabled assigned tunnel). Import of a second tunnel with the same address
+  does the same; older tunnels created disabled are switched to enabled.
+- Delete protection also covers rules that use the interface as source or
+  destination, DNS Resolver/Forwarder interfaces, virtual IPs, OpenVPN servers
+  and clients and IPsec tunnels bound to the interface. Activate is blocked
+  while the tunnel, client or gateway is missing.
 
 ## 0.3.3 – 2026-12-04
 

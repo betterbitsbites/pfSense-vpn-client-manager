@@ -74,25 +74,39 @@ function vcm_gateway_usage($name) {
  * outbound NAT rules, interface groups, traffic shaper queues, bridges.
  * pfSense would delete the firewall rules of a removed interface silently.
  */
+/* Rule $r is on interface $ifk or uses it as source/destination ("<if> subnets" or "<if> address") */
+function vcm_rule_uses_if($r, $ifk) {
+	if (in_array($ifk, explode(',', (string)($r['interface'] ?? '')), true)) {
+		return true;
+	}
+	foreach (array('source', 'destination') as $side) {
+		$n = (string)($r[$side]['network'] ?? '');
+		if ($n === $ifk || $n === "{$ifk}ip") {
+			return true;
+		}
+	}
+	return false;
+}
+
 function vcm_interface_usage($ifk, $tid) {
 	$out = array();
 	foreach ((array)config_get_path('filter/rule', array()) as $i => $r) {
-		if (in_array($ifk, explode(',', (string)($r['interface'] ?? '')), true)) {
+		if (vcm_rule_uses_if($r, $ifk)) {
 			$out[] = vcm_rule_label($r, $i);
 		}
 	}
 	foreach ((array)config_get_path('nat/rule', array()) as $i => $r) {
-		if (($r['interface'] ?? '') === $ifk) {
+		if (vcm_rule_uses_if($r, $ifk)) {
 			$out[] = vcm_t('Port forward "%s"', trim((string)($r['descr'] ?? '')) ?: '#' . ($i + 1));
 		}
 	}
 	foreach ((array)config_get_path('nat/onetoone', array()) as $i => $r) {
-		if (($r['interface'] ?? '') === $ifk) {
+		if (vcm_rule_uses_if($r, $ifk)) {
 			$out[] = vcm_t('1:1 NAT "%s"', trim((string)($r['descr'] ?? '')) ?: '#' . ($i + 1));
 		}
 	}
 	foreach ((array)config_get_path('nat/outbound/rule', array()) as $i => $r) {
-		if (($r['interface'] ?? '') === $ifk && vcm_marker_parse((string)($r['descr'] ?? '')) !== $tid) {
+		if (vcm_rule_uses_if($r, $ifk) && vcm_marker_parse((string)($r['descr'] ?? '')) !== $tid) {
 			$out[] = vcm_t('Outbound NAT rule "%s"', trim((string)($r['descr'] ?? '')) ?: '#' . ($i + 1));
 		}
 	}
@@ -109,6 +123,33 @@ function vcm_interface_usage($ifk, $tid) {
 	foreach ((array)config_get_path('bridges/bridged', array()) as $b) {
 		if (in_array($ifk, explode(',', (string)($b['members'] ?? '')), true)) {
 			$out[] = vcm_t('Bridge %s', (string)($b['bridgeif'] ?? ''));
+		}
+	}
+	$lists = array(
+		'unbound/active_interface' => vcm_t('DNS Resolver: network interfaces'),
+		'unbound/outgoing_interface' => vcm_t('DNS Resolver: outgoing network interfaces'),
+		'dnsmasq/interface' => vcm_t('DNS Forwarder: interfaces'),
+	);
+	foreach ($lists as $path => $label) {
+		if (in_array($ifk, explode(',', (string)config_get_path($path, '')), true)) {
+			$out[] = $label;
+		}
+	}
+	foreach ((array)config_get_path('virtualip/vip', array()) as $v) {
+		if (($v['interface'] ?? '') === $ifk) {
+			$out[] = vcm_t('Virtual IP %s', (string)($v['subnet'] ?? ''));
+		}
+	}
+	foreach (array('openvpn/openvpn-server', 'openvpn/openvpn-client') as $path) {
+		foreach ((array)config_get_path($path, array()) as $s) {
+			if (($s['interface'] ?? '') === $ifk) {
+				$out[] = ($path === 'openvpn/openvpn-server') ? vcm_t('OpenVPN server "%s"', (string)($s['description'] ?? '')) : vcm_t('OpenVPN client "%s"', (string)($s['description'] ?? ''));
+			}
+		}
+	}
+	foreach ((array)config_get_path('ipsec/phase1', array()) as $p) {
+		if (($p['interface'] ?? '') === $ifk) {
+			$out[] = vcm_t('IPsec tunnel "%s"', (string)($p['descr'] ?? ''));
 		}
 	}
 	return $out;

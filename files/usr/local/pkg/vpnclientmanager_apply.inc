@@ -219,16 +219,20 @@ function vcm_batch_plan($b) {
 			$ti = vcm_list_index($wgt, 'name', $name);
 			$port = ($ti !== null) ? (int)$wgt[$ti]['listenport'] : vcm_next_wg_port($ports);
 			$ports[] = $port;
-			$tun = vcm_build_wg_tunnel($p, $name, $descr, $enabled, $port);
+			/* an assigned tunnel must stay enabled (the WireGuard package refuses
+			   to save it otherwise); a tunnel is switched off through its peer */
+			$tun = vcm_build_wg_tunnel($p, $name, $descr, true, $port);
+			$was_off = ($ti !== null) && (($wgt[$ti]['enabled'] ?? 'yes') !== 'yes');
 			if ($ti !== null) {
-				$tun['enabled'] = $wgt[$ti]['enabled'] ?? 'yes';
 				$wgt[$ti] = $tun;
 			} else {
 				$wgt[] = $tun;
 			}
 			$peer = vcm_build_wg_peer($p, $name, $descr);
+			$peer['enabled'] = $enabled ? 'yes' : 'no';
 			$pi = $u ? vcm_list_index($wgp, 'tun', $name) : null;
 			if ($pi !== null) {
+				$peer['enabled'] = $was_off ? 'no' : ($wgp[$pi]['enabled'] ?? 'yes');
 				$wgp[$pi] = $peer;
 			} else {
 				$wgp[] = $peer;

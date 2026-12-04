@@ -69,7 +69,8 @@ check(in_array('ca', kinds($p, 'new'), true) && count($p['paths']['ca']) === 1 &
 $b = mkbatch(array('de-fra.conf' => null, 'nl-ams.conf' => str_replace('de-fra', 'nl-ams', $wgtext)));
 $p = vcm_batch_plan($b);
 $tun = $p['paths']['installedpackages/wireguard/tunnels/item'];
-check($tun[0]['enabled'] === 'yes' && $tun[1]['enabled'] === 'no', 'same address: second disabled');
+$peers = $p['paths']['installedpackages/wireguard/peers/item'];
+check($tun[0]['enabled'] === 'yes' && $tun[1]['enabled'] === 'yes' && $peers[0]['enabled'] === 'yes' && $peers[1]['enabled'] === 'no', 'same address: second peer disabled, tunnels enabled');
 check(isset($p['paths']['interfaces/opt3']['enable']) && !isset($p['paths']['interfaces/opt4']['enable']), 'second interface disabled');
 $dis = array_filter($p['changes'], function ($c) { return $c['action'] === 'disable'; });
 check(count($dis) === 1, 'one disable change with reason');
@@ -82,7 +83,7 @@ check(count($n2) === 4 && count(array_filter($n2, function ($r) { return isset($
 config_set_path('interfaces/opt3', array('descr' => 'MYWG', 'if' => 'tun_wg0', 'enable' => '', 'ipaddr' => '10.64.0.2', 'subnet' => '32'));
 config_set_path('installedpackages/wireguard/tunnels/item', array(array('name' => 'tun_wg0', 'enabled' => 'yes', 'listenport' => '51820')));
 $p = vcm_batch_plan(mkbatch(array('de-fra.conf' => null)));
-check($p['paths']['installedpackages/wireguard/tunnels/item'][1]['enabled'] === 'no' && $p['paths']['installedpackages/wireguard/tunnels/item'][1]['name'] === 'tun_wg1', 'existing active address: new one disabled');
+check($p['paths']['installedpackages/wireguard/peers/item'][0]['enabled'] === 'no' && $p['paths']['installedpackages/wireguard/tunnels/item'][1]['enabled'] === 'yes' && $p['paths']['installedpackages/wireguard/tunnels/item'][1]['name'] === 'tun_wg1', 'existing active address: new peer disabled');
 config_del_path('interfaces/opt3');
 config_del_path('installedpackages/wireguard');
 

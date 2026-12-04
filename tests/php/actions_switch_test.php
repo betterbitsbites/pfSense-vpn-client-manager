@@ -10,7 +10,8 @@ ob_start();
 vcm_paths_execute($p, 'switch');
 ob_end_clean();
 check(config_get_path('interfaces/opt3/enable') === null && config_get_path('interfaces/opt4/enable') !== null, 'switched: t1 off, t2 on');
-check(config_get_path('installedpackages/wireguard/tunnels/item/0/enabled') === 'no' && config_get_path('installedpackages/wireguard/tunnels/item/1/enabled') === 'yes', 'wireguard tunnels switched');
+check(config_get_path('installedpackages/wireguard/peers/item/0/enabled') === 'no' && config_get_path('installedpackages/wireguard/peers/item/1/enabled') === 'yes', 'wireguard peers switched');
+check(config_get_path('installedpackages/wireguard/tunnels/item/0/enabled') === 'yes' && config_get_path('installedpackages/wireguard/tunnels/item/1/enabled') === 'yes', 'assigned tunnels stay enabled (WireGuard package forbids disabling them)');
 // switch back blocked while t2 is in a policy rule
 config_set_path('filter/rule', array(array('interface' => 'lan', 'gateway' => 'GW_WVPNZRH_PRIV', 'descr' => 'via ZRH')));
 $p = vcm_action_plan('enable', array('t1'), array('switch' => true));

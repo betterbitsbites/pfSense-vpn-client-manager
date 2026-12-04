@@ -31,7 +31,7 @@ check(strpos(json_encode(vcm_tunnel('t1')), 'disabled') === false && config_get_
 list($r, $o) = run($p);
 check(substr_count($o, 'WRITE_CONFIG:') === 1, 'one write_config');
 check(config_get_path('interfaces/opt3/enable') === null && isset(gw('GW_WVPNFRA_PRIV')['disabled']), 'interface off, gateway disabled');
-check(config_get_path('installedpackages/wireguard/tunnels/item/0/enabled') === 'no', 'wireguard tunnel off');
+check(config_get_path('installedpackages/wireguard/peers/item/0/enabled') === 'no' && config_get_path('installedpackages/wireguard/tunnels/item/0/enabled') === 'yes', 'wireguard peer off, assigned tunnel stays enabled');
 check(count(own_rules('t1')) === 4 && count(array_filter(own_rules('t1'), function ($r) { return isset($r['disabled']); })) === 4, 'own NAT rules disabled');
 check(count(array_filter(own_rules('t2'), function ($r) { return isset($r['disabled']); })) === 0, 'other tunnel untouched');
 $nat = config_get_path('nat/outbound/rule');

@@ -66,7 +66,7 @@ config_set_path('nat/outbound/rule', array(r('wan', '10.0.0.0/16', false, 'wide'
 $cfg = $GLOBALS['config'];
 $o = render_page('vpn_vcm_natclean.php', array(), array(), $cfg);
 check(!preg_match($bad, $o) && strpos($o, 'name="choice[0]"') !== false && strpos($o, 'name="execute"') !== false && strpos($o, 'WRITE_CONFIG') === false, 'preview with choice');
-$o = render_page('vpn_vcm_natclean.php', array('execute' => '1', 'choice' => array(0 => 'split')), array(), $cfg);
+$o = render_page('vpn_vcm_natclean.php', array('execute' => '1', 'state' => (preg_match('/name="state" value="([0-9a-f]{40})"/', $o, $sm) ? $sm[1] : ''), 'choice' => array(0 => 'split')), array(), $cfg);
 check(substr_count($o, 'WRITE_CONFIG:') === 1 && count($GLOBALS['page_cfg']['nat']['outbound']['rule']) === 5, 'executed with split');
 check(strpos($o, 'INFO[success]') !== false && strpos($o, 'vpn_vcm_overview.php') !== false, 'result shown');
 $o = render_page('vpn_vcm_natclean.php', array(), array(), $cfg, array('VCM_LANG' => 'de_DE'));

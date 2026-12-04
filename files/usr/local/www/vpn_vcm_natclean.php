@@ -29,11 +29,15 @@ foreach ((array)($_POST['choice'] ?? array()) as $i => $c) {
 		$choices[(int)$i] = $c;
 	}
 }
+/* the choices refer to rule positions: execute only on the rules that were previewed */
+$state = sha1(serialize(array_values((array)config_get_path('nat/outbound/rule', array()))));
 $messages = array();
 $done = false;
 if (isset($_POST['execute'])) {
 	$plan = vcm_natclean_plan($choices);
-	if (!$plan['errors']) {
+	if (!hash_equals($state, (string)($_POST['state'] ?? ''))) {
+		$messages[] = array('warning', vcm_t('The outbound NAT rules changed since the preview. Check the new preview.'));
+	} elseif (!$plan['errors']) {
 		$r = vcm_paths_execute($plan, 'VPN Client Manager: ' . vcm_t('outbound NAT rules tidied up'));
 		$messages[] = array('success', vcm_t('The outbound NAT rules were tidied up.'));
 		if ($r['reload_errors']) {
@@ -86,6 +90,7 @@ $table = function ($rules, $mark = array(), $held = array()) use ($h, $ifl, $src
 };
 ?>
 <form method="post" action="vpn_vcm_natclean.php">
+<input type="hidden" name="state" value="<?=$h($state)?>">
 <?php if ($plan['options']): ?>
 <div class="panel panel-default">
 	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Sources that are not exactly one interface')?></h2></div>
