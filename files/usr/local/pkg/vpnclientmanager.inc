@@ -623,9 +623,14 @@ function vcm_install() {
 		$cur = array();
 	}
 	$new = array_merge(vcm_settings_defaults(), $cur);
+	$cron = config_get_path('cron', array());
 	if ($new !== $cur) {
 		config_set_path(VCM_CFG . '/settings', $new);
-		write_config('VPN Client Manager: default settings added');
+	}
+	/* an update removes the old package (and its cron job) first */
+	vcm_pool_cron_sync(false);
+	if ($new !== $cur || config_get_path('cron', array()) !== $cron) {
+		write_config('VPN Client Manager: installed');
 	}
 	return true;
 }

@@ -175,7 +175,7 @@ class Form {
 foreach (array('wg_resync', 'wg_tunnel_sync', 'wg_service_fpm_restart', 'openvpn_resync', 'interface_configure',
 	'setup_gateways_monitor', 'system_routing_configure', 'filter_configure', 'mark_subsystem_dirty', 'send_event',
 	'services_unbound_configure', 'clear_subsystem_dirty', 'openvpn_restart_by_vpnid', 'openvpn_delete',
-	'interface_bring_down', 'wg_ifconfig_if_updown') as $__fn) {
+	'interface_bring_down', 'wg_ifconfig_if_updown', 'route_del') as $__fn) {
 	if (getenv('NO_WG') && strpos($__fn, 'wg_') === 0) {
 		continue;
 	}

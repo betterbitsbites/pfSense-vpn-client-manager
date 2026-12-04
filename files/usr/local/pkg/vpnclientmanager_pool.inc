@@ -61,7 +61,8 @@ function vcm_pool_free($taken = array()) {
 	$used = vcm_pool_usage();
 	$out = array();
 	foreach (vcm_pool() as $r) {
-		if (!isset($used[$r['ip']]) && $r['missing_since'] === '' && $r['ping'] !== 'fail' && !in_array($r['ip'], $taken, true)) {
+		if (!isset($used[$r['ip']]) && $r['missing_since'] === '' && $r['ping'] !== 'fail' && !in_array($r['ip'], $taken, true) &&
+		    vcm_pool_warning($r['ip']) === '') {
 			$out[] = $r['ip'];
 		}
 	}
@@ -69,6 +70,19 @@ function vcm_pool_free($taken = array()) {
 }
 
 /* ---------- lists ---------- */
+
+/* IPs taken from one list at most; the pool lives in config.xml */
+const VCM_POOL_LIST_MAX = 500;
+
+/* Text that may go into config.xml: valid UTF-8, no control characters, at most $max characters */
+function vcm_pool_clean_text($s, $max = 80) {
+	$sub = mb_substitute_character();
+	mb_substitute_character('none');
+	$s = mb_convert_encoding((string)$s, 'UTF-8', 'UTF-8');
+	mb_substitute_character($sub);
+	$s = preg_replace('/[\x00-\x1F\x7F]/u', '', $s);
+	return mb_substr(trim((string)$s), 0, $max);
+}
 
 /*
  * Text list: one IPv4 address per line, '#' starts a comment; a comment
@@ -99,8 +113,12 @@ function vcm_pool_parse_list($text) {
 		if (isset($seen[$ip])) {
 			continue;
 		}
+		if (count($res['items']) >= VCM_POOL_LIST_MAX) {
+			$res['skipped']++;
+			continue;
+		}
 		$seen[$ip] = true;
-		$res['items'][] = array('ip' => $ip, 'descr' => mb_substr($descr, 0, 80));
+		$res['items'][] = array('ip' => $ip, 'descr' => vcm_pool_clean_text($descr));
 	}
 	return $res;
 }
@@ -120,6 +138,10 @@ function vcm_pool_merge($pool, $parsed, $source, $today) {
 	$have = array();
 	foreach ($pool as $r) {
 		$have[$r['ip']] = true;
+		/* an IP no longer in its own list (or whose list was removed) belongs to a list that has it */
+		if ($r['source'] !== $source && $r['source'] !== 'manual' && $r['missing_since'] !== '' && isset($listed[$r['ip']])) {
+			$r['source'] = $source;
+		}
 		if ($r['source'] === $source) {
 			if (isset($listed[$r['ip']]) && $r['missing_since'] !== '') {
 				$r['missing_since'] = '';
@@ -201,7 +223,7 @@ function vcm_pool_add($ips, $descr, $force) {
 				continue;
 			}
 		}
-		$pool[] = vcm_pool_row(array('ip' => $ip, 'descr' => (string)$descr, 'source' => 'manual', 'added' => date('Y-m-d'),
+		$pool[] = vcm_pool_row(array('ip' => $ip, 'descr' => vcm_pool_clean_text($descr), 'source' => 'manual', 'added' => date('Y-m-d'),
 			'ping' => $ok ? 'ok' : 'fail', 'ping_at' => $now));
 		$have[$ip] = true;
 		$res['added'][] = $ip;
@@ -285,7 +307,7 @@ function vcm_pool_url_save($in) {
 		return $res;
 	}
 	$res['id'] = vcm_next_id('u');
-	$urls[] = vcm_pool_url_row(array('id' => $res['id'], 'url' => $url, 'descr' => mb_substr(trim((string)($in['descr'] ?? '')), 0, 80)));
+	$urls[] = vcm_pool_url_row(array('id' => $res['id'], 'url' => $url, 'descr' => vcm_pool_clean_text($in['descr'] ?? '')));
 	vcm_list_set('pool_urls', $urls);
 	vcm_pool_cron_sync(false);
 	write_config('VPN Client Manager: monitoring pool list added');

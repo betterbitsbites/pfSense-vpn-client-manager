@@ -143,7 +143,18 @@ foreach ($messages as $m) {
 /* ---------- monitor IPs ---------- */
 
 if ($monitor_ids) {
+	/* show the IPs that will be set: typed ones after a refusal, else distinct free pool IPs */
 	$free = vcm_pool_free();
+	$prefill = array();
+	foreach ($monitor_ids as $id) {
+		$typed = $_POST['mon'][$id] ?? null;
+		if (is_string($typed)) {
+			$prefill[$id] = trim($typed);
+		} else {
+			$next = vcm_pool_free(array_values($prefill));
+			$prefill[$id] = $next[0] ?? '';
+		}
+	}
 ?>
 <form method="post" action="<?=$h('vpn_vcm_overview.php?monitor=' . implode(',', $monitor_ids))?>">
 <div class="panel panel-default">
@@ -158,7 +169,7 @@ if ($monitor_ids) {
 				<tr>
 					<td><?=$h($t['gw_name'])?></td>
 					<td><?=($cur !== '') ? $h($cur) : '<span class="label label-warning">' . vcm_t('not monitored') . '</span>'?></td>
-					<td><input class="form-control input-sm" style="max-width: 14em" name="mon[<?=$h($id)?>]" value="" placeholder="<?=$h(vcm_t('next free pool IP'))?>"></td>
+					<td><input class="form-control input-sm" style="max-width: 14em" name="mon[<?=$h($id)?>]" value="<?=$h($prefill[$id])?>" placeholder="<?=$h(vcm_t('next free pool IP'))?>"></td>
 				</tr>
 <?php endforeach; ?>
 			</tbody>

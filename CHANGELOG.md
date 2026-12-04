@@ -19,6 +19,11 @@
   forward (directly or through a host/network alias) cannot be deactivated or
   deleted, and its monitor IP cannot be changed.
 - Uninstalling removes the cron job.
+- Updating the package keeps the cron job; at most 500 IPs are taken from one
+  list; descriptions from lists are cleaned of control characters; DNS servers
+  and interface addresses are never handed out automatically; changing a
+  monitor IP removes the route of the old one; the "Monitor IP" form shows the
+  IPs that will be set.
 
 ## 0.4.4 – 2026-12-04
 

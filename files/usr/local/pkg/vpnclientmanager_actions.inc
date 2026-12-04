@@ -64,6 +64,10 @@ function vcm_paths_execute($plan, $msg) {
 	foreach ($rl['if'] as $ifk) {
 		vcm_reload_step($err, 'interface_configure', $ifk, false);
 	}
+	/* pfSense does the same when a monitor IP is changed on its gateway page */
+	foreach ($rl['route_del'] ?? array() as $ip) {
+		vcm_reload_step($err, 'route_del', $ip);
+	}
 	vcm_reload_step($err, 'setup_gateways_monitor');
 	vcm_reload_step($err, 'system_routing_configure');
 	vcm_reload_step($err, 'filter_configure');
@@ -308,6 +312,9 @@ function vcm_monitor_plan($assign) {
 		$t['monitor'] = $ip;
 		$plan['tunnels'][] = $t;
 		$plan['assign'][$t['id']] = $ip;
+		if ($old !== '' && $old !== $ip && $old !== (string)($g['gateway'] ?? '')) {
+			$plan['reload']['route_del'][] = $old;
+		}
 		$plan['done'][] = $t['id'];
 		$plan['changes'][] = array('kind' => 'gateway', 'action' => 'update', 'label' => $t['gw_name'],
 			'detail' => vcm_t('Monitor IP: %1$s → %2$s', ($old !== '') ? $old : vcm_t('not monitored'), $ip));
