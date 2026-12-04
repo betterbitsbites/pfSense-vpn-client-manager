@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.3 – 2026-12-05
+
+- Leak check: a kill switch on the network counts as protection – an active
+  block or reject rule after the VPN rules that drops all IPv4 traffic of the
+  network (when a tunnel is down, "Skip rules when gateway is down" leaves
+  out the VPN rule and the block rule stops the traffic). The tag block on
+  WAN is still accepted as the other way.
+- Only pass rules count as VPN rules: pfSense uses the gateway of a rule only
+  for pass rules, a block rule with a gateway set is no VPN rule.
+- A network protected this way (with "Skip rules" set and no gateway group
+  falling back to WAN) is no longer marked unsafe because of outbound NAT on
+  WAN: its traffic never reaches WAN.
+
 ## 0.8.2 – 2026-12-05
 
 - Overview: a notice names other gateways on the interface of a tunnel
