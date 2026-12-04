@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2 – 2026-12-04
+
+- Confirmation pages readable in the dark theme: actions like "created
+  disabled" or "deactivate" are labels instead of a light yellow row with
+  light text. The import preview marks a row without a detected location with
+  a label instead of a coloured row. A test now finds coloured table rows in
+  all pages.
+
 ## 0.5.1 – 2026-12-04
 
 - Monitoring pool: added IPs were reported as added, but the pool stayed
