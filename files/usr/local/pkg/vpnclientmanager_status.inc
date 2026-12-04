@@ -67,7 +67,7 @@ function vcm_tunnel_status($t, $ctx) {
 	$wg = (($t['type'] ?? '') === 'wg');
 	$s = array('present' => true, 'missing' => array(), 'enabled' => false, 'tunnel' => 'unknown', 'handshake' => null,
 		'gw_status' => 'unknown', 'delay' => '', 'loss' => '', 'monitor' => '', 'vlans' => array(),
-		'key_age_days' => null, 'key_expires_in' => null);
+		'key_age_days' => null, 'key_expires_in' => null, 'server' => '');
 
 	$if = config_get_path("interfaces/{$t['if_key']}");
 	if (!is_array($if)) {
@@ -83,10 +83,19 @@ function vcm_tunnel_status($t, $ctx) {
 		if (!$found) {
 			$s['missing'][] = 'tunnel';
 		}
+		foreach ((array)config_get_path('installedpackages/wireguard/peers/item', array()) as $x) {
+			if (is_array($x) && ($x['tun'] ?? '') === ($t['wg_name'] ?? '') && ($x['endpoint'] ?? '') !== '') {
+				$s['server'] = $x['endpoint'] . ((($x['port'] ?? '') !== '') ? ':' . $x['port'] : '');
+				break;
+			}
+		}
 	} else {
 		$found = false;
 		foreach ((array)config_get_path('openvpn/openvpn-client', array()) as $x) {
-			$found = $found || (is_array($x) && (string)($x['vpnid'] ?? '') === (string)($t['ovpn_vpnid'] ?? ''));
+			if (is_array($x) && (string)($x['vpnid'] ?? '') === (string)($t['ovpn_vpnid'] ?? '')) {
+				$found = true;
+				$s['server'] = (string)($x['server_addr'] ?? '') . ((($x['server_port'] ?? '') !== '') ? ':' . $x['server_port'] : '');
+			}
 		}
 		if (!$found) {
 			$s['missing'][] = 'client';

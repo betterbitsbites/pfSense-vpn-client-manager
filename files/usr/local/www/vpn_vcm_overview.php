@@ -345,7 +345,7 @@ $badge = function ($cls, $text) use ($h) {
 		usort($list, function ($a, $b) {
 			return strcmp(($a['country'] ?? '') . '|' . ($a['city'] ?? '') . '|' . $a['gw_name'], ($b['country'] ?? '') . '|' . ($b['city'] ?? '') . '|' . $b['gw_name']);
 		}); ?>
-				<tr><td></td><th colspan="8"><small><?=$h($tyname)?></small></th></tr>
+				<tr><td></td><th colspan="8" style="font-size: 110%;"><?=$h($tyname)?></th></tr>
 <?php		foreach ($list as $t):
 			$s = vcm_tunnel_status($t, $ctx);
 			$tun = array('up' => $badge('success', vcm_t('up')), 'connecting' => $badge('warning', vcm_t('connecting')),
@@ -392,7 +392,7 @@ $badge = function ($cls, $text) use ($h) {
 			$id = $h($t['id']); ?>
 				<tr>
 					<td><input type="checkbox" class="vcm-sel" name="ids[]" value="<?=$id?>"></td>
-					<td><strong><?=$h($t['gw_name'])?></strong><br><small><?=$h($t['descr'] ?? '')?></small><?=$manual?></td>
+					<td><strong><?=$h($t['gw_name'])?></strong><br><small><?=$h($t['descr'] ?? '')?></small><?=($s['server'] !== '') ? '<br><small>' . $h($s['server']) . '</small>' : ''?><?=$manual?></td>
 					<td><?=$h(trim(($t['city'] ?? '') . (($t['country'] ?? '') !== '' ? ' (' . $t['country'] . ')' : '')))?></td>
 					<td><?=$tun?></td>
 					<td><?=$gwst?></td>

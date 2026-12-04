@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.4 – 2026-12-04
+
+- Overview: the server address with port (WireGuard endpoint, OpenVPN
+  server) is shown below the tunnel description; the headings "OpenVPN" and
+  "WireGuard" are larger.
+
 ## 0.6.3 – 2026-12-04
 
 - Import: OpenVPN files with "Scramble" (XOR obfuscation, e.g. PrivadoVPN)
