@@ -37,8 +37,9 @@ $o = render_page('vpn_vcm_overview.php', array(), array('confirm' => 'disable', 
 check(!preg_match($bad, $o) && strpos($o, 'LAN via FRA') !== false && strpos($o, 'name="execute"') !== false, 'confirmation shows blocked tunnel and execute');
 check(strpos($o, 'WRITE_CONFIG') === false, 'confirmation writes nothing');
 $o = render_page('vpn_vcm_overview.php', array('execute' => '1'), array('confirm' => 'disable', 'ids' => 't1,t2'), $cfg2, $env);
-check(substr_count($o, 'WRITE_CONFIG:') === 1 && strpos($o, 'INFO[success]') !== false, 'execute writes once');
+check(substr_count($o, 'WRITE_CONFIG:') === 1 && preg_match('/job=([0-9a-f]{16})/', $o, $jm) === 1, 'execute writes once, redirects to the job');
 $after = $GLOBALS['page_cfg'];
+check(strpos(render_page('vpn_vcm_overview.php', array(), array('job' => $jm[1] ?? ''), $cfg2, $env), 'INFO[success]') !== false, 'job page shows the result');
 check(!isset($after['interfaces']['opt4']['enable']) && isset($after['interfaces']['opt3']['enable']), 't2 disabled, blocked t1 untouched');
 
 // delete only blocked → no execute button

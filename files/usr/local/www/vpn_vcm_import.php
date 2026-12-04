@@ -67,10 +67,26 @@ if (isset($_POST['upload'])) {
 	vcm_batch_save($batch);
 	vcm_redirect('vpn_vcm_import.php?batch=' . $batch['id'] . (vcm_batch_errors($batch) ? '' : '&confirm=1'));
 } elseif ($batch !== null && isset($_POST['execute'])) {
+	/* answer the browser first: creating and starting many tunnels takes longer than the web server waits */
+	$job = vcm_job_start();
+	vcm_job_detach('vpn_vcm_import.php?job=' . $job);
 	$result = vcm_batch_execute($batch);
-	if (!$result['ok']) {
-		$input_errors = $result['errors'];
+	$msgs = array();
+	$names = array();
+	if ($result['ok']) {
+		$msgs[] = array('success', vcm_t('%d tunnels were created or updated.', count($result['tunnels'])));
+		if ($result['reload_errors']) {
+			$msgs[] = array('warning', vcm_t('The configuration was saved, but these parts could not be reloaded. Check them or reboot:') . ' ' . implode('; ', $result['reload_errors']));
+		}
+		foreach ($result['tunnels'] as $tid) {
+			$t = vcm_tunnel($tid);
+			$names[] = $t['gw_name'] . ' – ' . $t['descr'];
+		}
+	} else {
+		$msgs[] = array('danger', implode(' ', $result['errors']));
 	}
+	vcm_job_finish($job, $msgs, array('ok' => $result['ok'], 'tunnels' => $names, 'batch' => $batch['id']));
+	exit;
 } elseif (isset($_POST['cancel'])) {
 	vcm_batch_delete($batch_id);
 	vcm_redirect('vpn_vcm_import.php');
@@ -86,21 +102,26 @@ $h = function ($s) {
 	return htmlspecialchars((string)$s);
 };
 
-/* ---------- result ---------- */
+/* ---------- result (of the run after the answer, see vcm_job_detach) ---------- */
 
-if (isset($result) && $result['ok']) {
-	print_info_box(htmlspecialchars(vcm_t('%d tunnels were created or updated.', count($result['tunnels']))), 'success', false);
-	if ($result['reload_errors']) {
-		print_info_box(vcm_t('The configuration was saved, but these parts could not be reloaded. Check them or reboot:') .
-			'<ul><li>' . implode('</li><li>', array_map($h, $result['reload_errors'])) . '</li></ul>', 'warning', false);
+$job = is_string($_GET['job'] ?? null) ? vcm_job_load($_GET['job']) : null;
+if ($job !== null) {
+	if (empty($job['done'])) {
+		print('<meta http-equiv="refresh" content="3">');
+		print_info_box($h(vcm_t('The changes are being applied.') . ' ' . vcm_t('This page reloads until they are done.')), 'info', false);
+	} else {
+		foreach ($job['messages'] as $m) {
+			print_info_box($h($m[1]), $m[0], false);
+		}
+		if ($job['tunnels']) {
+			print('<ul><li>' . implode('</li><li>', array_map($h, $job['tunnels'])) . '</li></ul>');
+		}
+		print('<nav class="action-buttons"><a href="vpn_vcm_overview.php" class="btn btn-primary">' . vcm_t('Overview') . '</a> ' .
+			(!$job['ok'] && vcm_batch_load($job['batch']) !== null ?
+				'<a href="vpn_vcm_import.php?batch=' . $h($job['batch']) . '" class="btn btn-default">' . vcm_t('Back to the preview') . '</a>' :
+				'<a href="vpn_vcm_import.php" class="btn btn-default">' . vcm_t('Import more files') . '</a>') . '</nav>');
+		vcm_job_delete($_GET['job']);
 	}
-	print('<ul>');
-	foreach ($result['tunnels'] as $tid) {
-		$t = vcm_tunnel($tid);
-		print('<li>' . $h($t['gw_name'] . ' – ' . $t['descr']) . '</li>');
-	}
-	print('</ul><nav class="action-buttons"><a href="vpn_vcm_overview.php" class="btn btn-primary">' . vcm_t('Overview') .
-		'</a> <a href="vpn_vcm_import.php" class="btn btn-default">' . vcm_t('Import more files') . '</a></nav>');
 	include('foot.inc');
 	exit;
 }

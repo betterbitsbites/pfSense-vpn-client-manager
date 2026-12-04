@@ -50,8 +50,10 @@ check(strpos($o, 'WRITE_CONFIG') === false, 'confirmation writes nothing');
 // execute_shows_result
 $o = render_page('vpn_vcm_import.php', array('execute' => '1'), array('batch' => $id, 'confirm' => '1'), $cfg);
 check(!preg_match($bad, $o) && substr_count($o, 'WRITE_CONFIG:') === 1, 'execute writes once');
-check(strpos($o, 'INFO[success]') !== false && strpos($o, 'vpn_vcm_overview.php') !== false, 'result page');
+check(preg_match('/HEADER: Location: vpn_vcm_import\.php\?job=([0-9a-f]{16})/', $o, $jm) === 1, 'answers with a redirect to the job');
 $after = $GLOBALS['page_cfg'];
+$o = render_page('vpn_vcm_import.php', array(), array('job' => $jm[1] ?? ''), $after);
+check(strpos($o, 'INFO[success]') !== false && strpos($o, 'vpn_vcm_overview.php') !== false && strpos($o, 'GWV4_') !== false, 'result page with the tunnels');
 check(($after['installedpackages']['wireguard']['tunnels']['item'][0]['name'] ?? '') === 'tun_wg0' && count($after['nat']['outbound']['rule']) === 8, 'config written');
 check(vcm_batch_load($id) === null, 'batch gone after execute');
 

@@ -742,3 +742,62 @@ function vcm_natclean_plan($choices) {
 	$plan['paths']['nat/outbound/rule'] = $clean;
 	return $plan;
 }
+
+/* ---------- long runs after the answer to the browser ---------- */
+
+/*
+ * Taking down and reloading many tunnels can take longer than the web server
+ * waits for an answer. A job answers the browser at once with a redirect
+ * (vcm_job_detach) and does the work afterwards in the same PHP process; the
+ * page shows the result from the job file (VCM_IMPORT_DIR/job_<token>.json).
+ */
+function vcm_job_path($tok) {
+	return VCM_IMPORT_DIR . "/job_{$tok}.json";
+}
+
+function vcm_job_write($tok, $data) {
+	if (!is_dir(VCM_IMPORT_DIR)) {
+		@mkdir(VCM_IMPORT_DIR, 0700, true);
+	}
+	$old = umask(0077);
+	file_put_contents(vcm_job_path($tok) . '.tmp', json_encode($data));
+	umask($old);
+	rename(vcm_job_path($tok) . '.tmp', vcm_job_path($tok));
+}
+
+function vcm_job_start() {
+	$tok = bin2hex(random_bytes(8));
+	vcm_job_write($tok, array('created' => time(), 'done' => false, 'messages' => array()));
+	return $tok;
+}
+
+function vcm_job_finish($tok, $messages, $extra = array()) {
+	vcm_job_write($tok, array_merge($extra, array('created' => time(), 'done' => true, 'messages' => $messages)));
+}
+
+function vcm_job_load($tok) {
+	if (!is_string($tok) || !preg_match('/^[0-9a-f]{16}$/', $tok) || !is_file(vcm_job_path($tok))) {
+		return null;
+	}
+	$j = json_decode((string)file_get_contents(vcm_job_path($tok)), true);
+	return is_array($j) ? $j : null;
+}
+
+function vcm_job_delete($tok) {
+	if (is_string($tok) && preg_match('/^[0-9a-f]{16}$/', $tok)) {
+		@unlink(vcm_job_path($tok));
+	}
+}
+
+/* Sends the redirect, ends the answer to the browser and keeps running */
+function vcm_job_detach($url) {
+	ignore_user_abort(true);
+	set_time_limit(0);
+	pfSenseHeader($url);
+	if (session_status() === PHP_SESSION_ACTIVE) {
+		session_write_close();
+	}
+	if (function_exists('fastcgi_finish_request')) {
+		fastcgi_finish_request();
+	}
+}

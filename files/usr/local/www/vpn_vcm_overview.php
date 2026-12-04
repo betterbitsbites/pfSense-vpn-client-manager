@@ -122,6 +122,9 @@ if (isset($_POST['act']) || isset($_POST['bulk'])) {
 		}, $plan['done']);
 		$list = implode(', ', $names);
 		$labels = array('enable' => vcm_t('Activated: %s', $list), 'disable' => vcm_t('Deactivated: %s', $list), 'delete' => vcm_t('Deleted: %s', $list));
+		/* answer the browser first: the reloads of many tunnels take longer than the web server waits */
+		$job = vcm_job_start();
+		vcm_job_detach('vpn_vcm_overview.php?job=' . $job);
 		$result = vcm_paths_execute($plan, 'VPN Client Manager: ' . $labels[$confirm]);
 		$messages[] = array('success', $labels[$confirm]);
 		foreach ($plan['blocked'] as $id => $why) {
@@ -130,11 +133,27 @@ if (isset($_POST['act']) || isset($_POST['bulk'])) {
 		if ($result['reload_errors']) {
 			$messages[] = array('warning', vcm_t('The configuration was saved, but these parts could not be reloaded. Check them or reboot:') . ' ' . implode('; ', $result['reload_errors']));
 		}
-		$confirm = '';
+		vcm_job_finish($job, $messages);
+		exit;
+	}
+}
+
+/* result of an action run after the answer (see vcm_job_detach) */
+$job_running = false;
+if (is_string($_GET['job'] ?? null) && ($j = vcm_job_load($_GET['job'])) !== null) {
+	if (!empty($j['done'])) {
+		$messages = array_merge($messages, $j['messages']);
+		vcm_job_delete($_GET['job']);
+	} elseif (($j['created'] ?? 0) > time() - 900) {
+		$job_running = true;
+		$messages[] = array('info', vcm_t('The changes are being applied.') . ' ' . vcm_t('This page reloads until they are done.'));
 	}
 }
 
 include('head.inc');
+if ($job_running) {
+	print('<meta http-equiv="refresh" content="3">');
+}
 vcm_tabs('overview');
 foreach ($messages as $m) {
 	print_info_box($h($m[1]), $m[0], false);

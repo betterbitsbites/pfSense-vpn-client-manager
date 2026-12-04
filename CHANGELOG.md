@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.1 – 2026-12-04
+
+- Fix: activating, deactivating or deleting several tunnels, and creating
+  tunnels in the import, ended with "The web server encountered an error"
+  when the reloads took longer than the web server waits. The page now
+  answers at once and the work goes on after it; the overview (or import
+  page) shows "The changes are being applied" and reloads until the result
+  is there.
+- Reload steps that take 5 seconds or longer are written to the system log
+  ("VPN Client Manager: … took … s"), to find what is slow on a box.
+
 ## 0.7.0 – 2026-12-04
 
 Phase 7: credentials and keys.

@@ -459,11 +459,17 @@ function vcm_entry_set_fields($id, $fields) {
 /* Runs one reload step; an exception or missing function becomes a reload error */
 function vcm_reload_step(&$errors, $fn, ...$args) {
 	$before = count($GLOBALS['vcm_call_log'] ?? array());
+	$t0 = microtime(true);
 	try {
 		vcm_call($fn, ...$args);
 	} catch (Throwable $ex) {
 		$errors[] = "{$fn}: " . $ex->getMessage();
 		return;
+	}
+	/* long steps go to the system log, to see what is slow on a box */
+	$dt = microtime(true) - $t0;
+	if ($dt >= ($GLOBALS['vcm_slow_step'] ?? 5) && function_exists('log_error')) {
+		log_error(sprintf('VPN Client Manager: %s took %.1f s', $fn, $dt));
 	}
 	$log = $GLOBALS['vcm_call_log'] ?? array();
 	if (count($log) > $before && end($log) === "missing {$fn}") {
