@@ -196,6 +196,16 @@ function vcm_batch_plan($b) {
 		$vlans = ($b['options']['vlan_mode'] === 'per_tunnel') ? $r['vlans'] : $b['options']['vlans'];
 		$label = $u ? $t['gw_name'] : $r['gw_name'];
 		$act = $u ? 'update' : 'new';
+		/* manual changes of an updated tunnel: keep them or go back to the scheme (per part) */
+		$manual = $u ? vcm_soll_diff($u) : array();
+		$sp = $u ? (vcm_soll_get($u) ?? array()) : array();
+		$mf = function ($part) use ($manual) {
+			return array_column($manual[$part] ?? array(), 0);
+		};
+		$keep = function ($part) use ($manual, $r) {
+			return isset($manual[$part]) && ($r['keep'][$part] ?? true);
+		};
+		$soll = array();
 
 		/* one active tunnel per WireGuard address */
 		$enabled = true;
@@ -223,6 +233,7 @@ function vcm_batch_plan($b) {
 			   to save it otherwise); a tunnel is switched off through its peer */
 			$tun = vcm_build_wg_tunnel($p, $name, $descr, true, $port);
 			$was_off = ($ti !== null) && (($wgt[$ti]['enabled'] ?? 'yes') !== 'yes');
+			list($tun, $soll['tunnel']) = vcm_soll_merge('wg_tunnel', $tun, ($u && $ti !== null) ? $wgt[$ti] : null, $sp['tunnel'] ?? null, $mf('tunnel'), $keep('tunnel'));
 			if ($ti !== null) {
 				$wgt[$ti] = $tun;
 			} else {
@@ -233,6 +244,9 @@ function vcm_batch_plan($b) {
 			$pi = $u ? vcm_list_index($wgp, 'tun', $name) : null;
 			if ($pi !== null) {
 				$peer['enabled'] = $was_off ? 'no' : ($wgp[$pi]['enabled'] ?? 'yes');
+			}
+			list($peer, $soll['peer']) = vcm_soll_merge('peer', $peer, ($pi !== null) ? $wgp[$pi] : null, $sp['peer'] ?? null, $mf('peer'), $keep('peer'));
+			if ($pi !== null) {
 				$wgp[$pi] = $peer;
 			} else {
 				$wgp[] = $peer;
@@ -270,6 +284,9 @@ function vcm_batch_plan($b) {
 				if (!empty($ovc[$ci]['disable'])) {
 					$client['disable'] = true;
 				}
+			}
+			list($client, $soll['tunnel']) = vcm_soll_merge('ovpn_client', $client, ($u && $ci !== null) ? $ovc[$ci] : null, $sp['tunnel'] ?? null, $mf('tunnel'), $keep('tunnel'));
+			if ($ci !== null) {
 				$ovc[$ci] = $client;
 			} else {
 				$ovc[] = $client;
@@ -288,17 +305,17 @@ function vcm_batch_plan($b) {
 		$if_name = $u ? ($if_old['descr'] ?? $r['if_name']) : $r['if_name'];
 		$ip = $wg ? explode('/', (string)$p['address'])[0] : '';
 		$iface = vcm_build_interface($f['type'], $realif, $if_name, $wg ? $p['address'] : '', $label, $u ? isset($if_old['enable']) : $enabled);
-		$plan['paths']["interfaces/{$ifk}"] = $u ? array_merge($if_old, $iface) : $iface;
+		list($iface, $soll['interface']) = vcm_soll_merge('interface', $iface, $u ? $if_old : null, $sp['interface'] ?? null, $mf('interface'), $keep('interface'));
+		$plan['paths']["interfaces/{$ifk}"] = $iface;
 		$plan['reload']['if'][] = $ifk;
 		$ch('interface', $act, $if_name, $ifk);
 		$gi = vcm_list_index($gws, 'name', $label);
 		$gw_enabled = ($u && $gi !== null) ? !isset($gws[$gi]['disabled']) : $enabled;
 		$gw = vcm_build_gateway($f['type'], $ifk, $label, $ip, $t['monitor'], $descr, $gw_enabled);
+		/* fields the package does not set (e.g. tuning made before 0.6) stay */
+		list($gw, $soll['gateway']) = vcm_soll_merge('gateway', $gw, ($u && $gi !== null) ? $gws[$gi] : null, $sp['gateway'] ?? null, $mf('gateway'), $keep('gateway'));
 		if ($u && $gi !== null) {
-			/* keep the user's tuning (thresholds, weight, …); own fields are set anew */
-			$old = $gws[$gi];
-			unset($old['monitor'], $old['monitor_disable'], $old['disabled']);
-			$gws[$gi] = array_merge($old, $gw);
+			$gws[$gi] = $gw;
 		} else {
 			$gws[] = $gw;
 		}
@@ -308,6 +325,17 @@ function vcm_batch_plan($b) {
 		/* NAT: own rules of dropped VLANs out, rules of new VLANs in */
 		$old_vlans = $u ? array_filter(explode(',', (string)($u['vlans'] ?? ''))) : array();
 		$vpn_if = $ifk;
+		$nat_reset = $u && isset($manual['nat']) && !$keep('nat');
+		if ($nat_reset) {
+			/* back to the scheme: own rules out, rules of all VLANs anew */
+			foreach ($nat as $k => $rule) {
+				if (vcm_marker_parse((string)($rule['descr'] ?? '')) === $t['id']) {
+					unset($nat[$k]);
+				}
+			}
+			$nat = array_values($nat);
+			$old_vlans = array();
+		}
 		foreach (array_diff($old_vlans, $vlans) as $v) {
 			foreach ($nat as $k => $rule) {
 				if (($rule['interface'] ?? '') === $vpn_if && ($rule['source']['network'] ?? '') === $v &&
@@ -321,7 +349,7 @@ function vcm_batch_plan($b) {
 		$new_rules = array();
 		foreach (array_diff($vlans, $old_vlans) as $v) {
 			foreach (vcm_nat_rules_for($v, $vpn_if, $marker, $lan[$v]['descr'] ?? $v) as $rule) {
-				if (!$enabled && !$u) {
+				if ((!$enabled && !$u) || ($u && !isset($if_old['enable']))) {
 					$rule['disabled'] = '';
 				}
 				$new_rules[] = $rule;
@@ -333,6 +361,31 @@ function vcm_batch_plan($b) {
 			$touched['nat'] = true;
 		}
 		$t['vlans'] = implode(',', $vlans);
+		$own = array_values(array_filter($nat, function ($rule) use ($t) {
+			return vcm_marker_parse((string)($rule['descr'] ?? '')) === $t['id'];
+		}));
+		if ($u && isset($manual['nat']) && !$nat_reset && is_array($sp['nat'] ?? null)) {
+			/* kept: the stored target state, without dropped VLANs, with new rules */
+			$soll['nat'] = $sp['nat'];
+			foreach (array_keys($soll['nat']) as $k) {
+				if (in_array(explode('|', $k)[0], array_diff($old_vlans, $vlans), true)) {
+					unset($soll['nat'][$k]);
+				}
+			}
+			$soll['nat'] = array_merge($soll['nat'], vcm_soll_nat_parts($new_rules));
+			ksort($soll['nat']);
+		} else {
+			$soll['nat'] = vcm_soll_nat_parts($own);
+		}
+		$plan['soll'][$t['id']] = $soll;
+		$kinds = array('tunnel' => $wg ? 'wg_tunnel' : 'ovpn_client', 'peer' => 'wg_peer', 'interface' => 'interface', 'gateway' => 'gateway', 'nat' => 'nat_rule');
+		foreach ($manual as $part => $d) {
+			$list = implode(', ', array_map(function ($x) {
+				return ($x[0] === '*') ? vcm_t('missing') : $x[0];
+			}, $d));
+			$ch($kinds[$part] ?? $part, $keep($part) ? 'keep' : 'update', $label,
+				$keep($part) ? vcm_t('manual version kept: %s', $list) : vcm_t('back to the scheme: %s', $list));
+		}
 		if (!$enabled && $why !== '') {
 			$ch('tunnel', 'disable', $label, $why);
 		}

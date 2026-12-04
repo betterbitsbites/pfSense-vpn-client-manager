@@ -278,3 +278,103 @@ function vcm_soll_baseline() {
 	}
 	return $n;
 }
+
+/* Fields the builders set or leave out on purpose (absent in a built object = not there) */
+function vcm_soll_owned() {
+	return array(
+		'wg_tunnel' => array(), 'peer' => array(),
+		'ovpn_client' => array('disable', 'tls', 'tls_type', 'tlsauth_keydir', 'remote_cert_tls', 'auth_user', 'auth_pass'),
+		'interface' => array('enable', 'ipaddr', 'subnet', 'gateway'),
+		'gateway' => array('monitor', 'monitor_disable', 'disabled'),
+	);
+}
+
+/*
+ * Object to write and new target state of one part on an update or create.
+ * $S = built object (the scheme), $O = object in the config (null = new),
+ * $sp = stored target state of the part, $manual = manually changed fields,
+ * $keep = keep them. Fields the package does not compare stay as they are.
+ * Returns array(object, target state of the part).
+ */
+function vcm_soll_merge($kind, $S, $O, $sp, $manual, $keep) {
+	$fields = vcm_soll_fields()[$kind];
+	$owned = vcm_soll_owned()[$kind];
+	$W = is_array($O) ? $O : array();
+	$soll = array();
+	foreach ($fields as $f) {
+		$own = array_key_exists($f, $S) || in_array($f, $owned, true);
+		$soll[$f] = $own ? vcm_soll_value($S, $f) :
+			((is_array($sp) && array_key_exists($f, $sp)) ? $sp[$f] : vcm_soll_value($W, $f));
+		if ($keep && in_array($f, $manual, true)) {
+			continue;
+		}
+		if (array_key_exists($f, $S)) {
+			$W[$f] = $S[$f];
+		} elseif ($own) {
+			unset($W[$f]);
+		} elseif (in_array($f, $manual, true)) {
+			/* back to the stored target state */
+			$v = $soll[$f];
+			if ($v === null) {
+				unset($W[$f]);
+			} elseif (in_array($f, vcm_soll_flags(), true)) {
+				$W[$f] = '';
+			} elseif (strpos((string)$v, 'hash:') !== 0) {
+				$W[$f] = $v;
+			}
+		}
+	}
+	foreach ($S as $f => $v) {
+		if (!in_array($f, $fields, true)) {
+			$W[$f] = $v;
+		}
+	}
+	return array($W, $soll);
+}
+
+/* Target state of a list of own NAT rules */
+function vcm_soll_nat_parts($rules) {
+	return vcm_soll_parts(array('type' => ''), array('nat' => $rules))['nat'];
+}
+
+/* ---------- display ---------- */
+
+function vcm_soll_part_names() {
+	return array('tunnel' => vcm_t('Tunnel'), 'peer' => vcm_t('WireGuard peer'), 'interface' => vcm_t('Interface'),
+		'gateway' => vcm_t('Gateway'), 'nat' => vcm_t('Outbound NAT rules'));
+}
+
+/* Field name for display; NAT rules as "<interface> (ISAKMP|general)" */
+function vcm_soll_field_label($part, $f) {
+	if ($f === '*') {
+		return vcm_t('whole object');
+	}
+	if ($part === 'nat') {
+		$p = explode('|', explode('#', $f)[0]);
+		return vcm_if_label($p[0]) . ' (' . ((($p[1] ?? '') === 'isakmp') ? 'ISAKMP' : vcm_t('general')) . ')';
+	}
+	return $f;
+}
+
+/*
+ * Value for display: secrets never, missing objects and rules in words.
+ * $ist = the value is the current one (then $soll is the package's value).
+ */
+function vcm_soll_show($part, $f, $v, $ist = false, $soll = null) {
+	if ($f === '*') {
+		return $ist ? vcm_t('missing') : vcm_t('present');
+	}
+	if ($v === null) {
+		return ($part === 'nat') ? vcm_t('missing') : '–';
+	}
+	if (in_array($f, vcm_soll_secrets(), true) || strpos((string)$v, 'hash:') === 0) {
+		return $ist ? vcm_t('(changed)') : vcm_t('(set)');
+	}
+	if ($part === 'nat') {
+		return ($ist && $soll !== null) ? vcm_t('changed') : vcm_t('present');
+	}
+	if (in_array($f, vcm_soll_flags(), true)) {
+		return vcm_t('yes');
+	}
+	return ($v === '') ? '–' : (string)$v;
+}

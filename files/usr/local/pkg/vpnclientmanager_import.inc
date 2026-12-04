@@ -809,6 +809,17 @@ function vcm_batch_derive($b) {
 			}
 		}
 	}
+	/* manual changes of tunnels to update: shown with a choice per part, default keep */
+	foreach ($b['rows'] as $i => $r) {
+		$t = (($r['dup_action'] ?? '') === 'update' && ($r['dup_tunnel'] ?? '') !== '') ? vcm_tunnel($r['dup_tunnel']) : null;
+		$manual = $t ? vcm_soll_diff($t) : array();
+		$keep = array();
+		foreach (array_keys($manual) as $part) {
+			$keep[$part] = (bool)($r['keep'][$part] ?? true);
+		}
+		$b['rows'][$i]['manual'] = $manual;
+		$b['rows'][$i]['keep'] = $keep;
+	}
 	$b['rows'] = vcm_rows_make_unique($b['rows'], vcm_taken_names());
 	return $b;
 }
@@ -1058,6 +1069,11 @@ function vcm_batch_apply_post($b, $post) {
 		$r['dup_action'] = in_array($da, array('update', 'new', 'skip'), true) ? $da : 'update';
 		$r['vlans'] = $vl($post['row_vlans'][$i] ?? array());
 		$r['monitor'] = $s('monitor', $i);
+		foreach ((array)($post['keep'][$i] ?? array()) as $part => $v) {
+			if (is_string($part) && is_string($v)) {
+				$r['keep'][$part] = ($v !== 'schema');
+			}
+		}
 		$b['rows'][$i] = $r;
 	}
 	$b['options']['vlan_mode'] = (($post['vlan_mode'] ?? '') === 'per_tunnel') ? 'per_tunnel' : 'same';

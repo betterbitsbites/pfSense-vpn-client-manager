@@ -265,6 +265,42 @@ if ($notes) {
 	</div>
 </div>
 
+<?php
+$mrows = array_filter($batch['rows'], function ($r) {
+	return !empty($r['manual']) && !empty($r['include']);
+});
+if ($mrows):
+	$parts = vcm_soll_part_names(); ?>
+<div class="panel panel-default">
+	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('Manual changes of tunnels to update')?></h2></div>
+	<div class="panel-body table-responsive">
+		<p><?=vcm_t('These parts were changed outside the package. Choose per part: keep the manual version (only the changed fields stay, everything else is updated from the file) or create the part again by the scheme.')?></p>
+<?php foreach ($mrows as $i => $r): ?>
+		<h4><?=$h($r['gw_name'])?></h4>
+		<table class="table table-condensed">
+			<thead><tr><th><?=vcm_t('Part')?></th><th><?=vcm_t('Field')?></th><th><?=vcm_t('By the package')?></th><th><?=vcm_t('Now in pfSense')?></th><th><?=vcm_t('Choice')?></th></tr></thead>
+			<tbody>
+<?php foreach ($r['manual'] as $part => $d): foreach ($d as $n => $x): ?>
+				<tr>
+					<td><?=($n === 0) ? $h($parts[$part] ?? $part) : ''?></td>
+					<td><?=$h(vcm_soll_field_label($part, $x[0]))?></td>
+					<td><?=$h(vcm_soll_show($part, $x[0], $x[1]))?></td>
+					<td><?=$h(vcm_soll_show($part, $x[0], $x[2], true, $x[1]))?></td>
+					<td>
+<?php if ($n === 0): ?>
+						<label class="radio-inline"><input type="radio" name="keep[<?=$i?>][<?=$h($part)?>]" value="keep"<?=!empty($r['keep'][$part]) ? ' checked' : ''?>> <?=vcm_t('keep manual version')?></label>
+						<label class="radio-inline"><input type="radio" name="keep[<?=$i?>][<?=$h($part)?>]" value="schema"<?=empty($r['keep'][$part]) ? ' checked' : ''?>> <?=vcm_t('create by the scheme')?></label>
+<?php endif; ?>
+					</td>
+				</tr>
+<?php endforeach; endforeach; ?>
+			</tbody>
+		</table>
+<?php endforeach; ?>
+	</div>
+</div>
+<?php endif; ?>
+
 <div class="panel panel-default">
 	<div class="panel-heading"><h2 class="panel-title"><?=vcm_t('VLANs for the outbound NAT rules')?></h2></div>
 	<div class="panel-body">
