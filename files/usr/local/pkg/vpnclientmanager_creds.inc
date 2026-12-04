@@ -29,8 +29,9 @@ function vcm_creds_changed($old, $in) {
  * keep), wg_privkey ('' = keep). OpenVPN clients of the entry get user name
  * and password; WireGuard tunnels that use the shared key of the entry get
  * the new key (tunnels with an own key stay, they are renewed by an import).
+ * $extra: further entry fields saved with it (name, validity, warning).
  */
-function vcm_creds_plan($eid, $in) {
+function vcm_creds_plan($eid, $in, $extra = array()) {
 	$plan = array('errors' => array(), 'changes' => array(), 'paths' => array(),
 		'reload' => array('ovpn' => array(), 'wg' => array()), 'tunnels' => array(), 'entry' => null, 'affected' => 0);
 	$e = vcm_entry((string)$eid);
@@ -101,6 +102,11 @@ function vcm_creds_plan($eid, $in) {
 		$plan['paths']['installedpackages/wireguard/tunnels/item'] = $wgt;
 	}
 	$row = $e;
+	foreach (vcm_entry_defaults() as $k => $v) {
+		if (array_key_exists($k, $extra) && !in_array($k, array('id', 'provider', 'ovpn_user', 'ovpn_pass', 'wg_privkey', 'wg_address'), true)) {
+			$row[$k] = trim((string)$extra[$k]);
+		}
+	}
 	$row['ovpn_user'] = $user;
 	$row['ovpn_pass'] = $pass;
 	if ($new_key !== '') {
