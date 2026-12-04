@@ -44,6 +44,8 @@ function vcm_tabs($active) {
 	}
 	display_top_tabs($tabs);
 	print('<p class="text-right" style="margin: -0.5em 0 0.5em;"><small>VPN Client Manager ' . htmlspecialchars(VCM_VERSION) . '</small></p>');
+	/* Bootstrap labels (75 %, bold) are hard to read in the tables; orange needs dark text */
+	print('<style>.label { font-size: 90%; font-weight: 600; } .label-warning { color: #222; }</style>');
 }
 
 function vcm_dict_de() {

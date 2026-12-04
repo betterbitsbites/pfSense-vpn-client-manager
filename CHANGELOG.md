@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 – 2026-12-04
+
+- Labels (states, actions, marks) on all pages of the package are larger
+  (90 % instead of 75 %, semi-bold); orange labels have dark text.
+
 ## 0.6.1 – 2026-12-04
 
 - Overview: deactivated tunnels are no longer shown in grey text; with the
