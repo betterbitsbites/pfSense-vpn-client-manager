@@ -23,7 +23,7 @@ $pglinks = array('', '@self', '@self');
 $h = function ($s) {
 	return htmlspecialchars((string)$s);
 };
-$actions_ok = array('enable', 'disable', 'delete', 'foreigngw');
+$actions_ok = array('enable', 'disable', 'delete', 'foreigngw', 'foreignnat');
 $valid_ids = function ($list) {
 	$out = array();
 	foreach ((array)$list as $id) {
@@ -150,7 +150,7 @@ if (isset($_POST['act']) || isset($_POST['bulk'])) {
 		}, $plan['done']);
 		$list = implode(', ', $names);
 		$labels = array('enable' => vcm_t('Activated: %s', $list), 'disable' => vcm_t('Deactivated: %s', $list), 'delete' => vcm_t('Deleted: %s', $list),
-			'foreigngw' => vcm_t('Other gateways removed from: %s', $list));
+			'foreigngw' => vcm_t('Other gateways removed from: %s', $list), 'foreignnat' => vcm_t('Other outbound NAT rules removed from: %s', $list));
 		/* answer the browser first: the reloads of many tunnels take longer than the web server waits */
 		$job = vcm_job_start();
 		vcm_job_detach('vpn_vcm_overview.php?job=' . $job);
@@ -312,7 +312,8 @@ if ($monitor_ids) {
 if ($confirm !== '' && $confirm_ids) {
 	$plan = vcm_action_plan($confirm, $confirm_ids, array('switch' => $switch));
 	$titles = array('enable' => vcm_t('Confirm: activate tunnels'), 'disable' => vcm_t('Confirm: deactivate tunnels'), 'delete' => vcm_t('Confirm: delete tunnels'),
-		'foreigngw' => vcm_t('Confirm: remove other gateways from tunnel interfaces'));
+		'foreigngw' => vcm_t('Confirm: remove other gateways from tunnel interfaces'),
+		'foreignnat' => vcm_t('Confirm: remove other outbound NAT rules from tunnel interfaces'));
 	$url = 'vpn_vcm_overview.php?confirm=' . $confirm . '&ids=' . implode(',', $confirm_ids) . ($switch ? '&switch=1' : '');
 	if ($plan['blocked']) {
 		$li = '';
@@ -321,6 +322,10 @@ if ($confirm !== '' && $confirm_ids) {
 			$li .= '<li><strong>' . $h($t['gw_name'] ?? $id) . '</strong><ul><li>' . implode('</li><li>', array_map($h, $why)) . '</li></ul>';
 			if (isset($plan['switch'][$id]) && !$switch) {
 				$li .= '<a class="btn btn-xs btn-warning" href="' . $h('vpn_vcm_overview.php?confirm=' . $confirm . '&ids=' . implode(',', $confirm_ids) . '&switch=1') . '">' . vcm_t('Switch') . '</a>';
+			}
+			if ($confirm === 'delete' && $t !== null && vcm_foreign_nat($t)) {
+				$li .= '<p>' . $h(vcm_t('Outbound NAT rules on the tunnel interface that do not belong to this tunnel (made by hand or left over from an interface deleted earlier) can be removed first:')) .
+					' <a class="btn btn-xs btn-danger" href="' . $h('vpn_vcm_overview.php?confirm=foreignnat&ids=' . $id) . '">' . vcm_t('Remove these NAT rules') . '</a></p>';
 			}
 			$li .= '</li>';
 		}

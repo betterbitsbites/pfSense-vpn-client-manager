@@ -222,6 +222,17 @@ function vcm_action_plan($action, $tids, $opts = array()) {
 					}
 				}
 			}
+		} elseif ($action === 'foreignnat') {
+			/* outbound NAT rules on the tunnel interface without this tunnel's marker,
+			   e.g. made by hand or left over from an interface deleted earlier */
+			foreach ($st['nat'] as $k => $r) {
+				if (vcm_nat_foreign_on($r, $t)) {
+					unset($st['nat'][$k]);
+					$plan['changes'][] = array('kind' => 'nat_rule', 'action' => 'remove', 'label' => vcm_nat_rule_label($r, $k),
+						'detail' => vcm_t('other rule on interface %s', vcm_if_label($t['if_key'])));
+				}
+			}
+			$st['nat'] = array_values($st['nat']);
 		} elseif ($action === 'delete') {
 			$why = array_merge(vcm_gateway_usage($t['gw_name']), vcm_monitor_usage(vcm_gateway_monitor_ip($t['gw_name'])),
 				vcm_interface_usage($t['if_key'], $t['id']));
@@ -388,6 +399,37 @@ function vcm_foreign_gateways($t) {
 		}
 	}
 	return $out;
+}
+
+/* Outbound NAT rule $r is on tunnel $t's interface but not marked as its own */
+function vcm_nat_foreign_on($r, $t) {
+	return is_array($r) && ($t['if_key'] ?? '') !== '' &&
+		in_array($t['if_key'], explode(',', (string)($r['interface'] ?? '')), true) &&
+		vcm_marker_parse((string)($r['descr'] ?? '')) !== ($t['id'] ?? '');
+}
+
+/* Outbound NAT rules on tunnel $t's interface that are not its own: index => label */
+function vcm_foreign_nat($t) {
+	$out = array();
+	foreach (array_values((array)config_get_path('nat/outbound/rule', array())) as $i => $r) {
+		if (vcm_nat_foreign_on($r, $t)) {
+			$out[$i] = vcm_nat_rule_label($r, $i);
+		}
+	}
+	return $out;
+}
+
+/* "descr" or "#N (source)" of outbound NAT rule $r at index $i */
+function vcm_nat_rule_label($r, $i) {
+	$d = trim((string)($r['descr'] ?? ''));
+	if ($d !== '') {
+		return $d;
+	}
+	$src = (string)($r['source']['network'] ?? '');
+	if ($src !== '' && !preg_match('#[./:]#', $src)) {
+		$src = vcm_if_label(preg_replace('/ip$/', '', $src));
+	}
+	return '#' . ($i + 1) . (($src !== '') ? ' (' . vcm_t('source %s', $src) . ')' : '');
 }
 
 function vcm_gateway_restore(&$plan, &$st, $t) {

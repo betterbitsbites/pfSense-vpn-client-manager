@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.5 – 2026-12-06
+
+- Monitor IP check: firewall rules with their own gateway (policy routing) no
+  longer block deactivating or deleting a tunnel or changing its monitor IP;
+  they do not use the route pfSense adds for the monitor IP.
+- Deleting a tunnel blocked by outbound NAT rules on its interface that are
+  not its own (no `[VCM:tN]` marker, e.g. made by hand or left over from an
+  interface deleted earlier whose `optN` pfSense reused): the page offers
+  "Remove these NAT rules" (confirmation lists each rule, rules without a
+  description as number and source).
+
 ## 0.8.4 – 2026-12-05
 
 - Leak check: new table "Rules with a VPN gateway" – every active pass rule

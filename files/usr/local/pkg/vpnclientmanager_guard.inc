@@ -206,7 +206,9 @@ function vcm_aliases_with_ip($ip) {
  * Where monitor IP $ip is used besides the gateway: firewall and port
  * forward rules with it as source or destination, directly or through a host
  * alias. pfSense routes a monitor IP through its gateway, so such rules
- * change behaviour when the monitor IP goes away or changes.
+ * change behaviour when the monitor IP goes away or changes. Firewall rules
+ * with their own gateway (policy routing) do not use that route and are
+ * left out.
  */
 function vcm_monitor_usage($ip) {
 	$out = array();
@@ -224,7 +226,8 @@ function vcm_monitor_usage($ip) {
 		return false;
 	};
 	foreach ((array)config_get_path('filter/rule', array()) as $i => $r) {
-		if (is_array($r) && $uses($r)) {
+		/* a rule with its own gateway (policy routing) ignores the monitor route */
+		if (is_array($r) && trim((string)($r['gateway'] ?? '')) === '' && $uses($r)) {
 			$out[] = vcm_rule_label($r, $i) . ' ' . vcm_t('(monitor IP %s)', $ip);
 		}
 	}

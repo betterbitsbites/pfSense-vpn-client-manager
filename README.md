@@ -64,6 +64,8 @@ German: [README.de.md](README.de.md). Concept: [docs/KONZEPT.md](docs/KONZEPT.md
   several tunnels (empty = next free pool IP). A tunnel whose monitor IP is
   used in a firewall rule or port forward (directly or through an alias)
   cannot be deactivated or deleted, and its monitor IP cannot be changed.
+  Firewall rules with their own gateway (policy routing) do not count: they
+  do not use the route pfSense adds for the monitor IP.
 
 - **Overview** (tab *Overview*): all managed tunnels grouped by entry, type
   and location with tunnel state (WireGuard: last handshake), gateway state,
@@ -73,7 +75,11 @@ German: [README.de.md](README.de.md). Concept: [docs/KONZEPT.md](docs/KONZEPT.md
   still used (policy rule, gateway group, static route, DNS server, default
   gateway) cannot be deactivated or deleted; deleting is also blocked while
   its interface has firewall rules, port forwards, own NAT rules, groups,
-  shaper queues or bridges. The page names every place.
+  shaper queues or bridges. The page names every place. Outbound NAT rules
+  on the tunnel interface that are not the tunnel's own (made by hand, or
+  left over from an interface deleted earlier whose number pfSense reused)
+  can be removed from there with "Remove these NAT rules" (confirmation
+  first).
 - **Switch:** activating a WireGuard tunnel whose address is used by another
   active tunnel offers to switch them.
 - **Uncovered interfaces:** a notice names interfaces (e.g. a new VLAN) without

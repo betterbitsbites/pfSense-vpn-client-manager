@@ -70,7 +70,9 @@ sauberem Entfernen. English: [README.md](README.md). Konzept:
   Monitor-IP zu oder wechselt sie (leer = nächste freie Pool-IP). Ein Tunnel,
   dessen Monitor-IP in einer Firewall-Regel oder Portweiterleitung steckt
   (direkt oder über einen Alias), kann nicht deaktiviert oder gelöscht und
-  seine Monitor-IP nicht gewechselt werden.
+  seine Monitor-IP nicht gewechselt werden. Firewall-Regeln mit eigenem
+  Gateway (Policy-Routing) zählen nicht: Sie nutzen die Route, die pfSense
+  für die Monitor-IP anlegt, nicht.
 
 - **Übersicht** (Reiter *Übersicht*): alle verwalteten Tunnel nach Eintrag,
   Typ und Standort gruppiert, mit Tunnelstatus (WireGuard: letzter
@@ -82,7 +84,10 @@ sauberem Entfernen. English: [README.md](README.md). Konzept:
   oder Standard-Gateway, sind Deaktivieren und Löschen gesperrt; Löschen
   außerdem, solange das Interface Firewall-Regeln, Port-Forwards, eigene
   NAT-Regeln, Gruppen, Shaper-Queues oder Bridges hat. Die Seite nennt jede
-  Stelle.
+  Stelle. Outbound-NAT-Regeln auf dem Tunnel-Interface, die nicht zum Tunnel
+  gehören (von Hand angelegt oder von einem früher gelöschten Interface
+  übrig, dessen Nummer pfSense wiederverwendet hat), lassen sich dort mit
+  „Diese NAT-Regeln entfernen“ entfernen (nach Bestätigung).
 - **Wechseln:** Beim Aktivieren eines WireGuard-Tunnels, dessen Adresse ein
   anderer aktiver Tunnel nutzt, bietet die Seite an, die beiden zu wechseln.
 - **Nicht abgedeckte Interfaces:** Ein Hinweis nennt Interfaces (z. B. ein
