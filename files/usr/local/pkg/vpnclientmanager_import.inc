@@ -93,6 +93,18 @@ function vcm_wg_fingerprint($privkey) {
 }
 
 /* Splits "host:port" or "[v6]:port"; port '' if missing */
+/* IPv4 address or DNS host name (nothing that could carry further OpenVPN/config tokens) */
+function vcm_host_valid($h) {
+	$h = (string)$h;
+	return filter_var($h, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false ||
+		preg_match('/^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/', $h) === 1;
+}
+
+/* Port number 1..65535 */
+function vcm_port_valid($p) {
+	return ctype_digit((string)$p) && (int)$p >= 1 && (int)$p <= 65535;
+}
+
 function vcm_split_endpoint($ep) {
 	$ep = trim((string)$ep);
 	if (preg_match('/^\[([^\]]+)\](?::(\d+))?$/', $ep, $m)) {
@@ -173,7 +185,14 @@ function vcm_parse_wg($text) {
 			$r['warnings'][] = vcm_t('IPv6 address %s is ignored (IPv4 only in this version).', $a);
 		} elseif ($r['address'] === '' && preg_match('#^(\d{1,3}(?:\.\d{1,3}){3})(?:/(\d{1,2}))?$#', $a, $m)
 		    && filter_var($m[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-			$r['address'] = $m[1] . '/' . ($m[2] ?? '32');
+			$bits = (int)($m[2] ?? 32);
+			if ($bits < 16 || $bits > 32) {
+				$r['errors'][] = vcm_t('Tunnel address %s: the prefix length must be between /16 and /32.', $a);
+			} elseif (!filter_var($m[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_RES_RANGE) || (int)explode('.', $m[1])[0] >= 224) {
+				$r['errors'][] = vcm_t('Tunnel address %s is not a usable unicast address.', $a);
+			} else {
+				$r['address'] = $m[1] . '/' . $bits;
+			}
 		}
 	}
 	if ($r['address'] === '') {
@@ -181,8 +200,8 @@ function vcm_parse_wg($text) {
 	}
 	$r['dns'] = $list($if, 'dns');
 	$r['mtu'] = $one($if, 'mtu');
-	if ($r['mtu'] !== '' && !ctype_digit($r['mtu'])) {
-		$r['errors'][] = vcm_t('MTU is not a number.');
+	if ($r['mtu'] !== '' && (!ctype_digit($r['mtu']) || (int)$r['mtu'] < 576 || (int)$r['mtu'] > 9000)) {
+		$r['errors'][] = vcm_t('MTU must be a number between 576 and 9000.');
 	}
 
 	$r['peer']['public_key'] = $one($peer, 'publickey');
@@ -198,6 +217,8 @@ function vcm_parse_wg($text) {
 		$r['errors'][] = vcm_t('Peer Endpoint is missing.');
 	} elseif (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 		$r['errors'][] = vcm_t('Endpoint %s is an IPv6 address (IPv4 only in this version).', $host);
+	} elseif (!vcm_host_valid($host)) {
+		$r['errors'][] = vcm_t('Endpoint %s is not an IPv4 address or host name.', $host);
 	}
 	if ($port !== '' && (!ctype_digit($port) || (int)$port < 1 || (int)$port > 65535)) {
 		$r['errors'][] = vcm_t('Endpoint port is invalid.');
@@ -208,12 +229,36 @@ function vcm_parse_wg($text) {
 	if ($r['peer']['allowed_ips'] === '') {
 		$r['peer']['allowed_ips'] = '0.0.0.0/0';
 	}
+	foreach (preg_split('/\s*,\s*/', $r['peer']['allowed_ips']) as $n) {
+		$np = explode('/', $n);
+		$max = (strpos($np[0], ':') !== false) ? 128 : 32;
+		if (count($np) > 2 || !filter_var($np[0], FILTER_VALIDATE_IP) || (isset($np[1]) && (!ctype_digit($np[1]) || (int)$np[1] > $max))) {
+			$r['errors'][] = vcm_t('AllowedIPs entry %s is not a network.', $n);
+		}
+	}
 	$r['peer']['keepalive'] = $one($peer, 'persistentkeepalive');
+	if ($r['peer']['keepalive'] !== '' && (!ctype_digit($r['peer']['keepalive']) || (int)$r['peer']['keepalive'] > 65535)) {
+		$r['errors'][] = vcm_t('PersistentKeepalive must be a number of seconds.');
+	}
 	$r['ok'] = !$r['errors'];
 	return $r;
 }
 
 /* ---------- OpenVPN ---------- */
+
+/* $text holds exactly one "-----BEGIN $label-----" … "-----END $label-----" block of base64 lines and nothing else */
+function vcm_ovpn_key_block_valid($text, $label) {
+	$lines = array_values(array_filter(array_map('trim', explode("\n", str_replace("\r", '', (string)$text))), 'strlen'));
+	if (count($lines) < 3 || $lines[0] !== "-----BEGIN {$label}-----" || end($lines) !== "-----END {$label}-----") {
+		return false;
+	}
+	foreach (array_slice($lines, 1, -1) as $l) {
+		if (!preg_match('#^[A-Za-z0-9+/=]+$#', $l)) {
+			return false;
+		}
+	}
+	return true;
+}
 
 /* Normalises proto values (udp4, tcp-client, ...) to udp/tcp; '' if unknown */
 function vcm_ovpn_proto($p) {
@@ -262,6 +307,10 @@ function vcm_parse_ovpn($text, $aux = array()) {
 		if ($in !== null) {
 			if (strtolower($t) === "</{$in}>") {
 				$blocks[$in] = trim($buf) . "\n";
+				$in = null;
+			} elseif ($t !== '' && $t[0] === '<') {
+				/* OpenVPN ends a block at any line starting with its close tag: never pass such lines on */
+				$r['errors'][] = vcm_t('Inline block <%s> is malformed.', $in);
 				$in = null;
 			} else {
 				$buf .= $t . "\n";
@@ -389,9 +438,17 @@ function vcm_parse_ovpn($text, $aux = array()) {
 	foreach ($remotes as $a) {
 		$host = $a[1] ?? '';
 		$rp = (isset($a[2]) && ctype_digit($a[2])) ? $a[2] : $port;
+		if (!vcm_port_valid($rp)) {
+			$r['errors'][] = vcm_t('Port %s is not a valid port number.', $rp);
+			continue;
+		}
 		$proto = isset($a[3]) ? (vcm_ovpn_proto($a[3]) ?: $r['proto']) : $r['proto'];
 		if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
 			$r['warnings'][] = vcm_t('Remote %s is an IPv6 address and is skipped (IPv4 only in this version).', $host);
+			continue;
+		}
+		if (!vcm_host_valid($host)) {
+			$r['errors'][] = vcm_t('Remote %s is not an IPv4 address or host name.', $host);
 			continue;
 		}
 		$r['remotes'][] = array('host' => $host, 'port' => $rp, 'proto' => $proto);
@@ -409,6 +466,21 @@ function vcm_parse_ovpn($text, $aux = array()) {
 			$r['tls']['mode'] = $mode;
 			$r['tls']['key'] = $blocks[$b];
 		}
+	}
+	/* values that end up in OpenVPN's configuration: plain tokens only */
+	foreach (array_merge(array($r['cipher'], $r['auth']), $r['data_ciphers']) as $v) {
+		if ($v !== '' && !preg_match('/^[A-Za-z0-9_.-]{1,64}$/', $v)) {
+			$r['errors'][] = vcm_t('Cipher or digest %s is not valid.', $v);
+		}
+	}
+	if ($r['tun_mtu'] !== '' && (!ctype_digit($r['tun_mtu']) || (int)$r['tun_mtu'] < 576 || (int)$r['tun_mtu'] > 65535)) {
+		$r['errors'][] = vcm_t('tun-mtu must be a number between 576 and 65535.');
+	}
+	if (!in_array($r['tls']['direction'], array('', '0', '1'), true)) {
+		$r['errors'][] = vcm_t('Key direction must be 0 or 1.');
+	}
+	if ($r['tls']['mode'] === 'crypt-v2' && !vcm_ovpn_key_block_valid($r['tls']['key'], 'OpenVPN tls-crypt-v2 client key')) {
+		$r['errors'][] = vcm_t('The tls-crypt-v2 key is not a single valid key block.');
 	}
 	if (strpos($r['ca'], '-----BEGIN CERTIFICATE-----') === false) {
 		$r['errors'][] = vcm_t('No CA certificate found (inline <ca> or uploaded file).');

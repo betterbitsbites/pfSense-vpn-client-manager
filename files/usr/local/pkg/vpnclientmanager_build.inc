@@ -256,6 +256,10 @@ function vcm_build_ovpn_client($parsed, $entry, $vpnid, $caref, $certref, $descr
 		$c['auth_user'] = (string)($entry['ovpn_user'] ?? '');
 		$c['auth_pass'] = (string)($entry['ovpn_pass'] ?? '');
 	}
+	/* pfSense splits custom_options at ";": no line may carry one (or a line break) */
+	$custom = array_values(array_filter($custom, function ($l) {
+		return strpbrk((string)$l, ";\r\n") === false;
+	}));
 	$c['custom_options'] = implode(';', $custom);
 	if (!$enabled) {
 		$c['disable'] = true;

@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.6 – 2026-12-10
+
+Security review fixes:
+
+- **OpenVPN import:** remote hosts must be IPv4 addresses or host names and
+  ports 1–65535; cipher, digest, data ciphers, tun-mtu and key direction are
+  checked. A `;` in a remote host or port could otherwise add directives
+  (e.g. `log <file>`) through the custom options. Inline blocks with a line
+  starting with `<` are rejected, and a tls-crypt-v2 key must be exactly one
+  key block of base64 lines (a crafted block could otherwise end early in
+  OpenVPN and smuggle an `up` command). Custom option lines with `;` or line
+  breaks are never written.
+- **WireGuard import:** tunnel address prefix /16–/32 and a unicast address;
+  AllowedIPs must be networks, PersistentKeepalive a number, MTU 576–9000,
+  the endpoint an IPv4 address or host name.
+- **Monitoring pool:** downloaded lists only bring public unicast IPv4
+  addresses (no private, loopback, CGNAT, link-local, documentation,
+  multicast or reserved ranges); the pool holds at most 2000 rows. VPN server
+  and gateway addresses are flagged as poor monitor IPs and not handed out.
+- **Overview:** Execute runs only the plan that was shown; if the
+  configuration changed since the preview, it asks to check the new one.
+- The package privilege carries pfSense's "root equivalent" warning.
+- Cron also removes import batches and stashed credentials older than 24 h.
+- Release workflow: actions pinned by commit, checkout keeps no token.
+
 ## 0.8.5 – 2026-12-06
 
 - Monitor IP check: firewall rules with their own gateway (policy routing) no

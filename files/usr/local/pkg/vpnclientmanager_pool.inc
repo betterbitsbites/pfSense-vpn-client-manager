@@ -100,8 +100,30 @@ function vcm_pool_free($taken = array()) {
 
 /* ---------- lists ---------- */
 
-/* IPs taken from one list at most; the pool lives in config.xml */
+/* IPs taken from one list at most, and pool rows at most; the pool lives in config.xml */
 const VCM_POOL_LIST_MAX = 500;
+const VCM_POOL_MAX = 2000;
+
+/*
+ * A downloaded list may only bring public unicast IPv4 addresses: pfSense
+ * routes a monitor IP through its tunnel, so a private, loopback, multicast
+ * or reserved address would cut off local hosts or break routing.
+ */
+function vcm_pool_public_ip($ip) {
+	if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+		return false;
+	}
+	$n = ip2long($ip);
+	foreach (array('0.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '192.0.0.0/24', '192.0.2.0/24', '198.18.0.0/15',
+		'198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/3') as $c) {
+		list($net, $bits) = explode('/', $c);
+		$mask = -1 << (32 - (int)$bits);
+		if (($n & $mask) === (ip2long($net) & $mask)) {
+			return false;
+		}
+	}
+	return true;
+}
 
 /* Text that may go into config.xml: valid UTF-8, no control characters, at most $max characters */
 function vcm_pool_clean_text($s, $max = 80) {
@@ -132,7 +154,7 @@ function vcm_pool_parse_list($text) {
 		if ($ip === '') {
 			continue;
 		}
-		if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+		if (!vcm_pool_public_ip($ip)) {
 			$res['skipped']++;
 			if (count($res['examples']) < 5) {
 				$res['examples'][] = mb_substr(trim($line), 0, 80);
@@ -183,7 +205,7 @@ function vcm_pool_merge($pool, $parsed, $source, $today) {
 		$res['pool'][] = $r;
 	}
 	foreach ($listed as $ip => $descr) {
-		if (!isset($have[$ip])) {
+		if (!isset($have[$ip]) && count($res['pool']) < VCM_POOL_MAX) {
 			$res['pool'][] = vcm_pool_row(array('ip' => $ip, 'descr' => $descr, 'source' => $source, 'added' => $today));
 			$res['added']++;
 		}
@@ -214,6 +236,22 @@ function vcm_pool_warning($ip) {
 	foreach ((array)config_get_path('interfaces', array()) as $k => $i) {
 		if (is_array($i) && (string)($i['ipaddr'] ?? '') === $ip) {
 			return vcm_t('%1$s is the address of interface %2$s.', $ip, vcm_if_label($k));
+		}
+	}
+	/* a VPN server or gateway address routed into a tunnel would cut that tunnel or line off */
+	$servers = array();
+	foreach ((array)config_get_path('installedpackages/wireguard/peers/item', array()) as $p) {
+		$servers[] = (string)($p['endpoint'] ?? '');
+	}
+	foreach ((array)config_get_path('openvpn/openvpn-client', array()) as $c) {
+		$servers[] = (string)($c['server_addr'] ?? '');
+	}
+	if (in_array($ip, $servers, true)) {
+		return vcm_t('%s is the address of a VPN server: as a monitor IP it would be routed through a tunnel.', $ip);
+	}
+	foreach ((array)config_get_path('gateways/gateway_item', array()) as $g) {
+		if (is_array($g) && (string)($g['gateway'] ?? '') === $ip) {
+			return vcm_t('%1$s is the address of gateway %2$s.', $ip, (string)($g['name'] ?? ''));
 		}
 	}
 	return '';

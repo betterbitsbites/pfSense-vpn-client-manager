@@ -401,6 +401,11 @@ function vcm_foreign_gateways($t) {
 	return $out;
 }
 
+/* Fingerprint of what a plan changes (shown changes and the config values it writes) */
+function vcm_plan_hash($plan) {
+	return sha1(json_encode(array($plan['changes'] ?? array(), $plan['paths'] ?? array(), $plan['deletes'] ?? array())));
+}
+
 /* Outbound NAT rule $r is on tunnel $t's interface but not marked as its own */
 function vcm_nat_foreign_on($r, $t) {
 	return is_array($r) && ($t['if_key'] ?? '') !== '' &&

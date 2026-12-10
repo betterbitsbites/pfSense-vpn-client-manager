@@ -32,7 +32,7 @@ check(vcm_pool_url_save(array('url' => 'https://example.org/x', 'descr' => "L\x0
 // I4: at most VCM_POOL_LIST_MAX IPs per list, rest reported as skipped
 $lines = '';
 for ($i = 0; $i < VCM_POOL_LIST_MAX + 10; $i++) {
-	$lines .= '10.' . intdiv($i, 250) . '.' . ($i % 250) . ".1\n";
+	$lines .= '11.' . intdiv($i, 250) . '.' . ($i % 250) . ".1\n";
 }
 $p = vcm_pool_parse_list($lines);
 check(count($p['items']) === VCM_POOL_LIST_MAX && $p['skipped'] === 10, 'I4: list capped, rest skipped');

@@ -144,7 +144,10 @@ if (isset($_POST['act']) || isset($_POST['bulk'])) {
 	}
 } elseif ($confirm !== '' && isset($_POST['execute'])) {
 	$plan = vcm_action_plan($confirm, $confirm_ids, array('switch' => $switch));
-	if (!$plan['errors']) {
+	/* run only what was shown: the configuration may have changed since the preview */
+	if (!$plan['errors'] && is_string($_POST['plan_hash'] ?? null) && !hash_equals(vcm_plan_hash($plan), $_POST['plan_hash'])) {
+		$messages[] = array('danger', vcm_t('The preview is out of date: the configuration changed since it was shown. Check the new preview and run it again.'));
+	} elseif (!$plan['errors']) {
 		$names = array_map(function ($id) {
 			return vcm_tunnel($id)['gw_name'];
 		}, $plan['done']);
@@ -334,6 +337,7 @@ if ($confirm !== '' && $confirm_ids) {
 	if (!$plan['errors']) {
 ?>
 <form method="post" action="<?=$h($url)?>">
+<input type="hidden" name="plan_hash" value="<?=$h(vcm_plan_hash($plan))?>">
 <div class="panel panel-default">
 	<div class="panel-heading"><h2 class="panel-title"><?=$h($titles[$confirm])?></h2></div>
 	<div class="panel-body table-responsive">
