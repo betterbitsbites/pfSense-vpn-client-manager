@@ -1,6 +1,6 @@
 # CLAUDE.md – pfSense VPN Client Manager
 
-Dieses Repo enthält ein pfSense-Paket, das noch gebaut werden muss. Die vollständige, mit dem Nutzer abgestimmte Spezifikation steht in **[docs/KONZEPT.md](docs/KONZEPT.md)**. Lies sie vollständig, bevor du planst oder Code schreibst. Das Konzept ist verbindlich; weiche nur nach Rückfrage davon ab.
+Dieses Repo enthält das pfSense-Paket VPN Client Manager. Die mit dem Nutzer abgestimmte Spezifikation steht in **[docs/KONZEPT.md](docs/KONZEPT.md)**. Lies sie vollständig, bevor du planst oder Code schreibst. Das Konzept ist verbindlich; weiche nur nach Rückfrage davon ab.
 
 ## Rahmen
 
@@ -17,13 +17,13 @@ Dieses Repo enthält ein pfSense-Paket, das noch gebaut werden muss. Die vollst�
 - Grundprinzipien aus dem Konzept gelten überall: nichts löschen oder deaktivieren, was noch benutzt wird; Änderungen an Bestehendem nur nach Bestätigung; Automatik erweitert nur.
 - Commit-Messages und Releases: **keine Claude-Session-Links** (keine `Claude-Session:`-Zeilen).
 
-## Vorgehen beim Bau
+## Dokumentation
 
-1. Konzept lesen, offene Fragen (Abschnitt „Technische Hinweise & offene Punkte“) mit dem Nutzer klären.
-2. Implementierungsplan in Phasen schreiben, z. B.: Datenmodell + Paketgerüst → Import (Typ-/Standort-Erkennung, Vorschau) → Anlegen von Tunnel/Interface/Gateway/NAT → Übersicht + Aktionen + Schutzprüfungen → Monitoring-Pool → Soll/Ist-Erkennung → Zugangsdaten/Schlüssel → Leak-Check.
-3. Jede Phase so bauen, dass sie auf einer echten pfSense testbar ist.
+- READMEs (englisch/deutsch) beschreiben nur den aktuellen Stand, kurz: keine Phasen, keine früheren Versionen, keine Issue-Nummern.
+- `CHANGELOG.md` behält nur die letzten Versionen; Älteres steht in der Git-Historie.
+- Auf GitHub bleibt nur das neueste Release; ältere Releases und Tags werden nach einem neuen Release gelöscht.
 
-## Dateien (Stand 0.8.0)
+## Dateien
 
 | Datei | Zweck |
 |---|---|

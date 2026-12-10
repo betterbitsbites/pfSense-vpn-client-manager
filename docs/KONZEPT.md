@@ -55,7 +55,7 @@ Gateway- und Interface-Namen folgen einem festen Schema. Es ist in den Einstellu
 | Gateway | `GWV4_{T}VPN_{LOC}_{SHORT}` | `GWV4_WVPN_FRA_PRIV`, `GWV4_OVPN_AMS_PRIV` |
 | Interface | `I_{T}VPN_{LOC}_{SHORT}` | `I_WVPN_FRA_PRIV` |
 
-- `GWV4_`: In pfSense gehört jedes Gateway zu genau einer Adressfamilie. Steht die Familie im Namen, passt später ein IPv6-Gateway desselben Tunnels (`GWV6_…`) daneben, ohne dass etwas umbenannt werden muss. Bis 0.4.0 war `GW_` vorbelegt; bestehende Installationen behalten ihre gespeicherte Vorlage, und ein erneuter Import behält die Namen vorhandener Tunnel.
+- `GWV4_`: In pfSense gehört jedes Gateway zu genau einer Adressfamilie. Steht die Familie im Namen, passt später ein IPv6-Gateway desselben Tunnels (`GWV6_…`) daneben, ohne dass etwas umbenannt werden muss.
 - `{T}`: `W` für WireGuard, `O` für OpenVPN.
 - `{LOC}`: Standort-Kürzel aus der Erkennung (z. B. `FRA`); ist nur das Land bekannt, der Ländercode (z. B. `DE`).
 - `{SHORT}`: Kürzel des Anbieters (z. B. `PRIV` für Privado). Es wird beim Anbieter gespeichert und aus den bekannten Anbieterwerten vorbelegt.
@@ -144,7 +144,7 @@ Die VLAN-Auswahl beim Import bietet „Alle auswählen“ / „Keine auswählen�
 **Gleiche WireGuard-Tunnel-Adresse:** Manche Anbieter (z. B. Mullvad, NordVPN) vergeben pro Schlüssel eine Tunnel-Adresse, die für alle Server gilt; pfSense kann eine Adresse nur auf einem Interface gleichzeitig betreiben.
 
 - Beim Import werden alle Tunnel angelegt, aber pro Adresse nur einer aktiv; die übrigen werden deaktiviert angelegt. Das gilt auch gegenüber Tunneln, die schon auf der Box sind. Die Vorschau zeigt das und erklärt: Für parallelen Betrieb pro Server einen eigenen Schlüssel beim Anbieter erzeugen (z. B. weiteres „Gerät“ im Account).
-- Beim Aktivieren eines Tunnels (Einzel- oder Sammelaktion, auch in späteren Versionen jede Stelle, die einen Tunnel einschaltet) prüft das Tool, ob schon ein Tunnel mit derselben Adresse aktiv ist. Wenn ja, bietet es „Wechseln“ an: den anderen deaktivieren und diesen aktivieren, nach Bestätigung. Die Schutzprüfungen unten gelten dabei für den zu deaktivierenden Tunnel.
+- Beim Aktivieren eines Tunnels (Einzel- oder Sammelaktion, jede Stelle, die einen Tunnel einschaltet) prüft das Tool, ob schon ein Tunnel mit derselben Adresse aktiv ist. Wenn ja, bietet es „Wechseln“ an: den anderen deaktivieren und diesen aktivieren, nach Bestätigung. Die Schutzprüfungen unten gelten dabei für den zu deaktivierenden Tunnel.
 
 **Schutzprüfungen vor Deaktivieren und Löschen:** Steckt das Gateway noch in einer Policy-Regel oder Gateway-Gruppe des Users, ist die Aktion gesperrt. Das Tool zeigt, wo das Gateway benutzt wird. Grund: Beim Deaktivieren eines Gateways in einer Policy-Regel kann der Verkehr ungeschützt über WAN gehen.
 
@@ -187,7 +187,7 @@ Das Tool erzeugt für jedes seiner Objekte im Hintergrund den Sollzustand: so, w
 
 ## Leak-Check
 
-Der Leak-Check prüft pro VLAN, ob Verkehr bei ausgefallenem Tunnel ungeschützt über WAN gehen kann, und zeigt eine Ampel mit Begründung. In Version 1 nur prüfen und berichten, keine automatische Reparatur.
+Der Leak-Check prüft pro VLAN, ob Verkehr bei ausgefallenem Tunnel ungeschützt über WAN gehen kann, und zeigt eine Ampel mit Begründung. Er prüft und berichtet nur, keine automatische Reparatur.
 
 | Prüfung | Unsicher, wenn |
 | --- | --- |
@@ -203,18 +203,14 @@ Der Leak-Check prüft pro VLAN, ob Verkehr bei ausgefallenem Tunnel ungeschützt
 - **Warnung:** pro Eintrag einstellbar, standardmäßig aus. Entweder „warnen nach X Tagen“ oder „läuft ab am …“ (z. B. Proton, das ein Ablaufdatum nennt).
 - **Bekannte Anbieterwerte:** eingebaute Liste (`vpnclientmanager_providers.json`) mit Kürzel, Endpoint-Domains, Schlüssel-Laufzeiten und Hinweisen für die bekanntesten Anbieter, optional per URL aktualisierbar (wie der Monitoring-Pool). Jeder Wert nennt seine Quelle und ob sie offiziell oder nur aus Community-Berichten stammt; die Vorschau zeigt das an.
 
-## Technische Hinweise & offene Punkte
+## Technische Festlegungen
 
-- Umsetzung als pfSense-Paket (wie ShaperClassGen / pfsense-limiter-toolkit) mit den internen PHP-Funktionen von pfSense. Repo `betterbitsbites/pfSense-vpn-client-manager`, Paketname `pfSense-pkg-VPNClientManager`.
+- pfSense-Paket mit den internen PHP-Funktionen von pfSense (`config_get_path`/`config_set_path`, `write_config`, Reloads). Paketname `pfSense-pkg-VPNClientManager`.
 - Gateway-Namen: nur Buchstaben, Ziffern, Unterstrich.
-- Listen-Abruf (Monitoring-Pool, Anbieterwerte) per Cron.
 - WireGuard-Paket muss installiert sein; OpenVPN ist im Basissystem.
-- Auf der Box prüfen: wie pfSense 2.9 „<Interface> subnets“ als Source einer Outbound-NAT-Regel in `config.xml` speichert, und ob Outbound-NAT Separatoren hat, die beim Sortieren mitwandern müssen.
-
-Geklärte Fragen (2026-12-02):
-
-- [x] **Format der Online-Listen (Monitoring-Pool):** Text, eine IPv4-Adresse pro Zeile. `#` leitet einen Kommentar ein; steht er hinter der IP, wird er als Beschreibung der IP übernommen. Leerzeilen werden ignoriert, ungültige Zeilen übersprungen und im Abrufbericht gemeldet.
-- [x] **Format der Anbieterwerte-Liste:** JSON. Die eingebaute Liste im Paket und die optionale URL haben dasselbe Format:
+- Nur IPv4. IPv6-Anteile (Adressen, IPv6-Endpoints, falls IPv4 vorhanden) werden weggelassen und in der Vorschau gemeldet; `AllowedIPs` bleibt unverändert. Der Leak-Check weist darauf hin, dass IPv6 nicht über den Tunnel läuft.
+- **Online-Listen (Monitoring-Pool):** Text, eine IPv4-Adresse pro Zeile; `#` leitet einen Kommentar ein, hinter der IP wird er zur Beschreibung. Leere und ungültige Zeilen werden übersprungen und im Abrufbericht gemeldet. Nur öffentliche Unicast-Adressen werden übernommen.
+- **Anbieterwerte-Liste:** JSON, eingebaut und per URL im selben Format:
   ```json
   {
     "version": 1,
@@ -226,15 +222,10 @@ Geklärte Fragen (2026-12-02):
     ]
   }
   ```
-  `key_validity_days`: Tage; `0` = Schlüssel gilt nur pro Verbindung; `null` = unbegrenzt/unbekannt. `note` ist englisch (gettext/Übersetzung im Paket).
-- [x] **IPv6:** Version 1 nur IPv4. IPv6-Anteile (Adressen, IPv6-Endpoints, falls IPv4 vorhanden) werden weggelassen und in der Vorschau als Hinweis gezeigt; `AllowedIPs` bleibt unverändert. Der Leak-Check weist darauf hin, dass IPv6 nicht über den Tunnel läuft. Volle IPv6-Unterstützung ist für eine spätere Version vorgemerkt.
-- [x] **Standard-Gateway (2026-12-03):** Steht „Default gateway IPv4“ auf „Automatic“, bietet die Vorschau an, es fest auf das aktuell genutzte Gateway (bzw. die Gruppe) zu setzen; vorbelegt, ausgeführt erst mit „Anlegen“. Steht es schon fest, passiert nichts.
-- [x] **Monitoring bis zum Pool (2026-12-03):** Bis Phase 5 hat die Vorschau pro Server ein Feld „Monitor-IP“. Leer = Monitoring aus, das Gateway gilt als „nicht überwacht“.
-- [x] **Gleiche WireGuard-Adresse (2026-12-03):** alle anlegen, pro Adresse nur einer aktiv (siehe „Verwaltung & Übersicht“).
-- [x] **Aus den pfSense-Quellen (2026-12-03), auf der Box zu bestätigen:** Outbound-NAT-Regeln liegen in `nat/outbound/rule`; „<Interface> subnets“ als Source ist der Interface-Schlüssel in `source/network` (z. B. `opt3`); Übersetzung auf die Interface-Adresse ist `target` = `<if>ip`. Die automatischen Regeln von pfSense: ISAKMP = `dstport` 500 + `staticnatport`, allgemein = ohne Port. WireGuard nach Netgate-Rezept: Adresse /32 auf dem zugewiesenen Interface (nicht im Tunnel), Gateway-IP = eigene Tunnel-Adresse, Monitor-IP muss eine andere sein. OpenVPN-Client-Interfaces haben ein dynamisches Gateway; Interface-Beschreibungen von OpenVPN-Interfaces dürfen höchstens 25 Zeichen haben.
-- [x] **Auf der Box bestätigt (2026-12-04, pfSense 2.9.1, v0.3.2):** Ein OpenVPN-Server (Privado) mit 11 VLANs angelegt. Die Outbound-NAT-Regeln erscheinen mit Source „<Interface> subnets“, NAT-Adresse „<Interface> address“, ISAKMP mit Static Port, jeweils im Block ihres Quell-VLANs hinter den vorhandenen VPN-Regeln; fremde Regeln blieben an ihrem Platz, der Regelsatz wurde geladen.
-- [x] **Auf der Box bestätigt (2026-12-04, pfSense 2.9.1, v0.4.2):** „NAT aufräumen“ auf dem eigenen Regelsatz (rund 160 Outbound-NAT-Regeln mit Aliasen, VIPs, deaktivierten Regeln und mehreren VPN-Zielen) ausgeführt; die Sortierung hat funktioniert.
-- [x] **Leak-Check Version 2** (fehlende Absicherung per Button anlegen): vorgemerkt, nicht Teil des aktuellen Plans. Die Datenstrukturen des Leak-Checks bleiben so, dass v2 ohne Umbau ergänzt werden kann.
+  `key_validity_days`: Tage; `0` = Schlüssel gilt nur pro Verbindung; `null` = unbegrenzt/unbekannt. `note` ist englisch (Übersetzung im Paket).
+- **Standard-Gateway:** Steht „Default gateway IPv4“ auf „Automatic“, bietet die Import-Vorschau an, es fest auf das aktuell genutzte Gateway (bzw. die Gruppe) zu setzen.
+- **Outbound-NAT in `config.xml`:** Regeln in `nat/outbound/rule`; „<Interface> subnets“ als Source ist der Interface-Schlüssel in `source/network` (z. B. `opt3`), Übersetzung auf die Interface-Adresse `target` = `<if>ip`. ISAKMP-Regel = `dstport` 500 + `staticnatport`, allgemeine Regel ohne Port.
+- **WireGuard** nach Netgate-Rezept: Adresse auf dem zugewiesenen Interface, Gateway-IP = eigene Tunnel-Adresse, Monitor-IP muss eine andere sein. OpenVPN-Client-Interfaces haben ein dynamisches Gateway; ihre Beschreibung hat höchstens 25 Zeichen.
 
 ## Quellen
 
