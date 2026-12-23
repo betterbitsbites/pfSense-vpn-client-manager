@@ -17,7 +17,7 @@ Dieses Repo enthält das pfSense-Paket VPN Client Manager. Die mit dem Nutzer ab
 - Grundprinzipien aus dem Konzept gelten überall: nichts löschen oder deaktivieren, was noch benutzt wird; Änderungen an Bestehendem nur nach Bestätigung; Automatik erweitert nur, weil ein Fehler hier die Internetverbindung oder den VPN-Schutz kostet.
 - Commit-Messages und Releases: **keine Links zu KI-Sitzungen** (z. B. `Claude-Session:`-Zeilen), weil sie auf private Gespräche zeigen und niemandem helfen.
 - Vor dem Abschluss einer Arbeit `python3 harness/gate.py` ausführen, weil eine Änderung erst mit bestandenen Prüfungen fertig ist. Es führt die Prüfungen aus `harness/gate.json` aus. Gibt es `harness/FAILED`, anhalten und melden, weil dann drei Versuche in Folge gescheitert sind und ein Mensch nachsehen muss.
-- Regeln nur in `AGENTS.md` und Skills nur in `.agents/skills/` ändern, danach `python3 harness/sync.py` ausführen, weil `CLAUDE.md` und `.claude/skills/` daraus erzeugt werden und Änderungen dort verloren gehen.
+- Regeln nur in `AGENTS.md` und Skills nur in `.agents/skills/` ändern, danach `python3 harness/sync.py` ausführen, weil `CLAUDE.md`, `.claude/skills/` und die Stop-Hooks in `.claude/settings.json` und `.codex/hooks.json` erzeugt werden und Änderungen dort verloren gehen.
 
 ## Dokumentation
 
