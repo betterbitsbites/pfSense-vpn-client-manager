@@ -4,3 +4,4 @@
 # The asset is named pfSense-<version>-pkg-VPNClientManager.pkg.
 2.9.0 FreeBSD:16:amd64
 2.9.1 FreeBSD:16:amd64
+2.9.2 FreeBSD:16:amd64

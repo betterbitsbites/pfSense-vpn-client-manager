@@ -2,7 +2,7 @@
 
 English · [Deutsch](README.de.md)
 
-A pfSense package (`pfSense-pkg-VPNClientManager`, version 0.8.6) that imports
+A pfSense package (`pfSense-pkg-VPNClientManager`, version 0.8.7) that imports
 WireGuard and OpenVPN client files of VPN providers in bulk and manages the
 tunnels. For every server it creates the tunnel, interface, gateway (with
 monitor IP) and outbound NAT rules, and removes them cleanly again. Every
@@ -16,10 +16,13 @@ Needs pfSense CE 2.9.x; for WireGuard tunnels the WireGuard package. On
 pfSense as root:
 
     pkg-static delete -y pfSense-pkg-VPNClientManager
-    pkg-static add https://github.com/betterbitsbites/pfSense-vpn-client-manager/releases/latest/download/pfSense-<version>-pkg-VPNClientManager.pkg
+    fetch -o /tmp/vcm.pkg https://github.com/betterbitsbites/pfSense-vpn-client-manager/releases/latest/download/pfSense-<version>-pkg-VPNClientManager.pkg
+    pkg-static add /tmp/vcm.pkg
 
-Replace `<version>` with `2.9.0` or `2.9.1`. The first line is only needed for
-updates. Other versions: copy the repository to pfSense and run `sh install.sh`.
+Replace `<version>` with `2.9.0`, `2.9.1` or `2.9.2`. The first line is only
+needed for updates. The package is downloaded with `fetch` first: on pfSense
+2.9.2 `pkg-static add` cannot verify the certificate of GitHub's download
+server. Other versions: copy the repository to pfSense and run `sh install.sh`.
 
 Removing the package keeps its settings and all tunnels, interfaces, gateways
 and NAT rules it created.

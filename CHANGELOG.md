@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.7 – 2026-12-23
+
+- **pfSense 2.9.2:** ready-made package in the release; install with `fetch`
+  and `pkg-static add` of the local file (on 2.9.2 `pkg-static add` cannot
+  verify the certificate of GitHub's download server) (issue #1).
+
 ## 0.8.6 – 2026-12-10
 
 Security review fixes:
@@ -71,15 +77,6 @@ Security review fixes:
   a gateway that a group, rule, route or DNS server still uses stays, with
   the reason.
 
-## 0.8.1 – 2026-12-05
-
-- Activating a tunnel whose gateway was removed outside the package adds the
-  gateway again (as last written, with its monitor IP) and points a WireGuard
-  interface to it again; the confirmation lists both. A gateway with that name
-  that was changed outside the package still blocks.
-- New interfaces skip interface numbers that gateways of earlier deleted
-  interfaces still name, so they no longer inherit such a gateway.
-
 ## Earlier versions
 
-Versions before 0.8.1 are in the git history (`git log`).
+Versions before 0.8.2 are in the git history (`git log`).
